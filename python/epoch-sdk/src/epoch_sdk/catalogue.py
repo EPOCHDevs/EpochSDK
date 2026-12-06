@@ -46,6 +46,8 @@ REQUEST_TIMEOUT_SECONDS = 35.0
 #: Platform gives a dataset search two minutes, every need included (owner,
 #: 19 November 2026). Wait a little longer so Platform's own answer arrives.
 SEARCH_TIMEOUT_SECONDS = 130.0
+# A screen returns the original predicate, which can contain thousands of canonical IDs.
+UNIVERSE_RESPONSE_BYTES = 8 * 1024 * 1024
 
 
 class CatalogueClient:
@@ -142,7 +144,8 @@ class CatalogueClient:
     async def screen_assets(self, request: ScreenInput1 | ScreenInput2 | dict) -> AssetUniverseResult:
         value = _SCREEN.validate_python(request)
         content = await self._request("POST", "/api/v1/discovery/assets/screen",
-                                      _SCREEN.dump_python(value, mode="json", by_alias=True, exclude_none=True), 40_000)
+                                      _SCREEN.dump_python(value, mode="json", by_alias=True, exclude_none=True),
+                                      UNIVERSE_RESPONSE_BYTES)
         return AssetUniverseResult.model_validate_json(content)
 
     async def universe_page(self, request: UniversePageRequest) -> UniversePage:
@@ -165,7 +168,7 @@ class CatalogueClient:
         return AssetLookupResult.model_validate_json(content)
 
     async def bind_universe(self, universe_ref: str) -> UniverseBinding:
-        content = await self._request("POST", "/api/v1/discovery/assets/universes/binding", {"universe_ref": universe_ref}, 8 * 1024 * 1024)
+        content = await self._request("POST", "/api/v1/discovery/assets/universes/binding", {"universe_ref": universe_ref}, UNIVERSE_RESPONSE_BYTES)
         result = UniverseBinding.model_validate_json(content)
         if result.universe_ref != universe_ref:
             raise ValueError("Universe binding differs from the requested reference")

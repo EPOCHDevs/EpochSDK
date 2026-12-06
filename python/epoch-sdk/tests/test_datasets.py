@@ -135,6 +135,45 @@ def test_application_convenience_client_dispatches_search_to_platform_only():
         assert len(calls)==1
     asyncio.run(run())
 
+
+def test_screen_reads_a_large_echoed_definition_with_a_response_bound():
+    asset_ids = [f"SEC_{index:064x}-Stocks" for index in range(1201)]
+    native = {
+        "format": "epoch-universe-v1",
+        "universe_ref": "universe:" + "a" * 64,
+        "generation": "fixture",
+        "created_at": "2026-12-05T00:00:00Z",
+        "status": "ready",
+        "asset_count": len(asset_ids),
+        "matched": len(asset_ids),
+        "definition": {"screen": {"ids": asset_ids}},
+        "selection": {
+            "selection_semantics": "StaticCatalog",
+            "requires_point_in_time_gate": False,
+            "point_in_time_indexes": [],
+        },
+        "sample": [],
+        "facets": {},
+        "excluded_count": 0,
+        "exclusions": [],
+    }
+    assert len(json.dumps(native).encode()) > 40_000
+
+    async def run():
+        def handle(request):
+            if json.loads(request.content)["kind"] == "saved":
+                return httpx.Response(200, headers={"Content-Length": str(8 * 1024 * 1024 + 1)})
+            return httpx.Response(200, json=native)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as transport:
+            client = CatalogueClient("https://platform.invalid", "fixture", http=transport)
+            result = await client.screen_assets({"kind": "screen", "screen": {"ids": asset_ids}})
+            assert result.model_dump(mode="json", by_alias=True, exclude_unset=True) == native
+            with pytest.raises(ValueError, match="Catalogue response exceeds the response bound"):
+                await client.screen_assets({"kind": "saved", "universe_ref": native["universe_ref"]})
+
+    asyncio.run(run())
+
 @pytest.mark.parametrize('limit',[False,True,0,26,1.0,'2'])
 def test_search_does_not_coerce_an_invalid_limit(limit):
     async def run():
