@@ -18,6 +18,7 @@ from stratifyx.core.api_error import ApiError
 from .contracts import Contract, ErrorResponse, NonBlank, RunRequest
 from .credentials import BearerAuth, Token
 from .saved_outputs import SavedOutputManifest
+from .responses import ResearchResponseContent
 
 
 class ResearchPhase(StrEnum):
@@ -43,11 +44,21 @@ class ResearchLaunch(Contract):
     thread_id: NonBlank | None = None
 
 
+class ExecutionAttachment(Contract):
+    execution_id: NonBlank
+
+
+class AttachedExecution(ExecutionAttachment):
+    study_id: NonBlank
+    generation_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
 class ResearchRecord(Contract):
     request_id: Annotated[str, Field(pattern=r"^req_[0-9a-f]{32}$")]
     version: Annotated[int, Field(ge=0)]
     created_at_ms: int
     updated_at_ms: int
+    settled_at_ms: Annotated[int, Field(ge=0)] | None = None
     phase: ResearchPhase
     interaction: Interaction
     request: RunRequest
@@ -62,6 +73,7 @@ class ResearchRecord(Contract):
     response_version: int | None = None
     output_manifest: SavedOutputManifest | None = None
     error: ErrorResponse | None = None
+    execution_attachments: list[AttachedExecution] | None = None
 
     @field_validator("phase", mode="before")
     @classmethod
@@ -73,10 +85,28 @@ class ResearchRecord(Contract):
         raise ValueError("Invalid research phase")
 
 
+class AnswerExecutionReceipt(Contract):
+    execution_id: NonBlank
+    native_request_id: Annotated[str, Field(pattern=r"^req_[0-9a-f]{32}$")]
+    output_version: Annotated[int, Field(ge=1)]
+    output_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class ResearchAnswerRevision(Contract):
+    response_id: Annotated[str, Field(pattern=r"^rsp_[0-9a-f]{64}$")]
+    request_id: Annotated[str, Field(pattern=r"^req_[0-9a-f]{32}$")]
+    thread_id: NonBlank
+    version: Annotated[int, Field(ge=1)]
+    published_at_ms: Annotated[int, Field(ge=0)]
+    content: ResearchResponseContent
+    sources: list[AnswerExecutionReceipt]
+
+
 class CreateResearch(Contract):
     request: RunRequest
     operation_id: str | None = None
     launch: ResearchLaunch | None = None
+    execution_attachments: list[ExecutionAttachment] | None = None
 
 
 class UpdateResearch(Contract):
@@ -157,11 +187,23 @@ class ResearchOperationsClient:
         body: CreateResearch | UpdateResearch | None,
         options: OperationRequestOptions | None,
     ) -> ResearchRecord:
+        data = await self._request_bytes(method, "/requests" + path, body, options, limit=512 * 1024)
+        return ResearchRecord.model_validate_json(data)
+
+    async def _request_bytes(
+        self,
+        method: str,
+        path: str,
+        body: CreateResearch | UpdateResearch | None,
+        options: OperationRequestOptions | None,
+        *,
+        limit: int,
+    ) -> bytearray:
         if options and options.get("max_retries", 0) != 0:
             raise ValueError("Research operation writes are never automatically retried")
         async with self._http.stream(
             method,
-            self._origin + "/api/v1/integration/requests" + path,
+            self._origin + "/api/v1/integration" + path,
             content=json.dumps(body.to_wire(), allow_nan=False) if body else None,
             headers={"Content-Type": "application/json"},
             auth=self._auth,
@@ -170,8 +212,8 @@ class ResearchOperationsClient:
         ) as response:
             data = bytearray()
             async for part in response.aiter_bytes():
-                if len(data) + len(part) > 512 * 1024:
-                    raise ValueError("Research operation response exceeds 512 KiB")
+                if len(data) + len(part) > limit:
+                    raise ValueError("Research response exceeds its byte limit")
                 data.extend(part)
             if response.status_code != 200:
                 try:
@@ -181,7 +223,7 @@ class ResearchOperationsClient:
                 raise ResearchOperationsHTTPError(
                     status_code=response.status_code, headers=dict(response.headers), body=problem
                 )
-            return ResearchRecord.model_validate_json(data)
+            return data
 
     @staticmethod
     def _segment(value: str) -> str:
@@ -189,12 +231,25 @@ class ResearchOperationsClient:
             raise ValueError("Invalid research identity")
         return quote(value, safe="")
 
+    async def get_answer(self, response_id: str, *, version: int) -> ResearchAnswerRevision:
+        if type(version) is not int or version < 1 or version > 9_007_199_254_740_991:
+            raise ValueError("Provide an exact positive answer revision")
+        data = await self._request_bytes(
+            "GET", f"/answers/{self._segment(response_id)}/versions/{version}", None, None,
+            limit=4 * 1024 * 1024 + 512 * 1024,
+        )
+        answer = ResearchAnswerRevision.model_validate_json(data)
+        if answer.response_id != response_id or answer.version != version:
+            raise ValueError("Platform returned a different answer revision")
+        return answer
+
     async def create_sdk_request(
         self,
         *,
         request: RunRequest,
         operation_id: str | None = None,
         launch: ResearchLaunch | None = None,
+        execution_attachments: list[ExecutionAttachment] | None = None,
         request_options: OperationRequestOptions | None = None,
     ) -> ResearchRecord:
         body = CreateResearch.model_validate(
@@ -202,6 +257,8 @@ class ResearchOperationsClient:
                 "request": request.to_wire(),
                 **({"operation_id": operation_id} if operation_id is not None else {}),
                 **({"launch": launch.to_wire()} if launch is not None else {}),
+                **({"execution_attachments": [item.to_wire() for item in execution_attachments]}
+                   if execution_attachments else {}),
             }
         )
         return await self._request("POST", "", body, request_options)

@@ -77,3 +77,61 @@ def test_one_shot_unrecognized_pause_persists_failure_instead_of_waiting():
             assert failure.value.error.code == 'EXECUTION_FAILED'
             assert record['phase'] == 'failed'
     asyncio.run(scenario())
+
+
+def test_platform_admission_sends_an_execution_reference_and_reads_its_frozen_generation():
+    from epoch_sdk.research_operations import ExecutionAttachment, ResearchLaunch
+
+    async def scenario():
+        accepted = {"execution_id": "saved", "study_id": "strategy", "generation_sha256": "a" * 64}
+
+        def handle(request):
+            body = json.loads(request.content)
+            assert body["execution_attachments"] == [{"execution_id": "saved"}]
+            return httpx.Response(200, json={**RECORD, "execution_attachments": [accepted]})
+
+        client = ResearchOperationsClient(
+            'https://platform.invalid', 'owner', transport=httpx.MockTransport(handle)
+        )
+        try:
+            row = await client.create_sdk_request(
+                request=RunRequest.model_validate(REQUEST), operation_id="report",
+                launch=ResearchLaunch(assistant_id="epoch-ai"),
+                execution_attachments=[ExecutionAttachment(execution_id="saved")],
+            )
+            assert row.execution_attachments is not None
+            assert row.execution_attachments[0].to_wire() == accepted
+        finally:
+            await client.aclose()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("returned_version", [1, 2])
+def test_answer_reopens_only_the_requested_revision(returned_version):
+    async def scenario():
+        answer_id = "rsp_" + "b" * 64
+
+        def handle(request):
+            assert request.method == "GET"
+            assert request.url.path == f"/api/v1/integration/answers/{answer_id}/versions/1"
+            assert request.headers["Authorization"] == "Bearer owner"
+            return httpx.Response(200, json={
+                "response_id": answer_id, "request_id": RECORD["request_id"], "thread_id": "thread",
+                "version": returned_version, "published_at_ms": 1750000000000, "sources": [],
+                "content": {"declarations": REQUEST["outputs"],
+                    "outputs": [{"type": "text", "name": "answer", "format": "plain", "value": "Saved text"}]},
+            })
+
+        client = ResearchOperationsClient('https://platform.invalid', 'owner', transport=httpx.MockTransport(handle))
+        try:
+            if returned_version == 1:
+                answer = await client.get_answer(answer_id, version=1)
+                assert answer.response_id == answer_id and answer.version == 1
+            else:
+                with pytest.raises(ValueError, match="different answer revision"):
+                    await client.get_answer(answer_id, version=1)
+        finally:
+            await client.aclose()
+
+    asyncio.run(scenario())

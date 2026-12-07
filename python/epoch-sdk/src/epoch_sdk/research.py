@@ -39,6 +39,7 @@ from .extensions import ExecutionExtensionClient
 from .files import FileClient
 from .files_api.core.api_error import ApiError as FilesApiError
 from .research_operations import (
+    ExecutionAttachment,
     ResearchLaunch,
     ResearchOperationsClient,
     ResearchPhase,
@@ -481,6 +482,11 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                     **options, request_options={"max_retries": 0},
                 )
             except ApiError as error:
+                if error.status_code == 422 and execution_attachments:
+                    raise EpochError(DomainError(
+                        code="INVALID_REQUEST", retryable=False,
+                        message="Attach a completed saved execution you can access.",
+                    )) from error
                 if error.status_code == 409:
                     raise await self._execution_admission_conflict(operation_id, error) from error
                 raise
@@ -690,18 +696,23 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
         thread_id: str | None = None,
         operation_id: str | None = None,
         wait: bool = True,
+        execution_attachments: list[ExecutionAttachment] | None = None,
     ) -> ResearchResult:
         request = RunRequest.model_validate(request.to_wire())
         if request.study_id is not None or request.source_execution_id is not None:
             raise ValueError("Use the separate saved-study execution action for prepared work")
         if request.auto_ingest:
             raise ValueError("Automatic ingestion is outside the core research capability")
+        if execution_attachments and operation_id is None:
+            raise ValueError("Saved execution attachments require a readable operation_id")
         if not wait and operation_id is None:
             raise ValueError("Nonblocking research requires a readable operation_id")
         if request.source_selection_ids and operation_id is None:
             operation_id = "research-" + uuid4().hex
         if operation_id is not None:
-            return await self._research_operation(request, operation_id, thread_id, wait=wait)
+            return await self._research_operation(
+                request, operation_id, thread_id, wait=wait, execution_attachments=execution_attachments
+            )
         async with _boundary(None):
             record = await self.research_operations.create_sdk_request(
                 request=RunRequest.model_validate(request.to_wire()),
@@ -730,7 +741,8 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             return await self._finish(record.request_id, outcome)
 
     async def _research_operation(
-        self, request: RunRequest, operation_id: str, thread_id: str | None, *, wait: bool = True
+        self, request: RunRequest, operation_id: str, thread_id: str | None, *, wait: bool = True,
+        execution_attachments: list[ExecutionAttachment] | None = None,
     ) -> ResearchResult:
         request = RunRequest.model_validate(request)
         if request.study_id is not None or request.source_execution_id is not None:
@@ -750,6 +762,7 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                     ),
                     operation_id=operation_id,
                     launch=launch,
+                    **({"execution_attachments": execution_attachments} if execution_attachments else {}),
                     request_options={"max_retries": 0},
                 )
             except ApiError as error:
