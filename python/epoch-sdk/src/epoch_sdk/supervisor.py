@@ -51,13 +51,12 @@ from .files_api import AsyncEpochFiles
 from .platform_files import PlatformFilesClient
 from .research_operations import ResearchOperationsClient
 from .responses import (
-    ResearchResponseContent,
+    ResearchAnswerRevision,
     ResponseReference,
     ResponseTablePage,
     SavedResearchResponse,
-    publish_response,
-    read_response,
     read_response_table_page,
+    _native_error,
 )
 from .saved_outputs import SavedOutputManifest, ValidatedSavedOutputs, read_saved_outputs
 
@@ -566,29 +565,13 @@ class SupervisorClient:
         """Read and validate an explicit saved receipt directly through Backend."""
         return await read_saved_outputs(self.backend, manifest)
 
-    async def publish_response(
-        self,
-        request_id: str,
-        content: ResearchResponseContent,
-        *,
-        thread_id: str,
-        primary_execution_id: str | None = None,
-        expected_version: int = 0,
-    ) -> SavedResearchResponse:
-        """Publish one query's answer without starting an agent or execution."""
-        return await publish_response(
-            self.backend,
-            request_id,
-            content,
-            thread_id=thread_id,
-            primary_execution_id=primary_execution_id,
-            expected_version=expected_version,
-        )
-
     async def response(
         self, response_id: str, *, version: int | None = None
-    ) -> SavedResearchResponse:
-        return await read_response(self.backend, response_id, version=version)
+    ) -> ResearchAnswerRevision:
+        try:
+            return await self.research_operations.get_answer(response_id, version=version)
+        except ApiError as error:
+            raise _native_error(error, None) from error
 
     async def execution(self, execution_id: str) -> JobListItem:
         """Read a native execution, including jobs started without a graph handle."""
@@ -988,7 +971,7 @@ class SupervisorClient:
 
     async def status(self, handle: WorkflowHandle) -> SupervisorResult:
         """Read this request after a human resumes in the UI; start no graph run."""
-        native = await self._native_research_outcome(handle)
+        native = await self._committed_research_outcome(handle)
         if native is not None:
             return native
         if handle.operation_id is not None and handle.run_id is None:
@@ -1076,7 +1059,7 @@ class SupervisorClient:
         if state.authority_turn_id not in (None, f"user-turn:{handle.request_id}"):
             raise ValueError("This thread has moved to another request; use its current handle")
 
-    async def _native_research_outcome(self, handle: WorkflowHandle) -> SupervisorResult | None:
+    async def _committed_research_outcome(self, handle: WorkflowHandle) -> SupervisorResult | None:
         identifier = handle.request_id
         if (
             len(identifier) != 36
@@ -1092,8 +1075,6 @@ class SupervisorClient:
             if error.status_code == 404:
                 return None  # A generic graph handle is not a Backend research record.
             raise
-        if record.native_execution_request_id is None:
-            return None
         if (
             record.request_id != handle.request_id
             or record.runtime is None
@@ -1114,16 +1095,14 @@ class SupervisorClient:
                 execution_id=record.error.execution_id,
             )
         if record.response_id is None or record.response_version is None:
-            return InProgress(handle=handle)
+            return None
         answer = await self.response(record.response_id, version=record.response_version)
         if (
-            answer.request_id != record.native_execution_request_id
+            answer.request_id != record.request_id
             or answer.thread_id != handle.thread_id
-            or answer.primary_execution_id != record.current_execution_id
             or answer.version != record.response_version
-            or answer.extension is None
         ):
-            raise ValueError("The answer differs from the linked native research operation")
+            raise ValueError("The answer differs from the committed research operation")
         return PublishedAnswer(handle=handle, response=answer.reference())
 
     async def _review_interrupts(self, items: list[GraphInterrupt]) -> list[GraphInterrupt]:
@@ -1193,7 +1172,7 @@ class SupervisorClient:
         return result
 
     async def _select(self, handle: WorkflowHandle, state: _State) -> SupervisorResult:
-        native = await self._native_research_outcome(handle)
+        native = await self._committed_research_outcome(handle)
         if native is not None:
             return native
         if state.usage_limit is not None:

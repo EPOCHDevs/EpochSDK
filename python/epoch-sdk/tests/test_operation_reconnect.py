@@ -70,6 +70,7 @@ class Service:
 
     def complete(self):
         # Models the SERVER publication path, without EpochClient._finish.
+        self.response["thread_id"] = self.record["runtime"]["thread_id"]
         self.record.update(
             phase="outputs_recorded",
             response_id=self.response["response_id"],
@@ -108,6 +109,9 @@ class Service:
                 patch = json.loads(request.content)
                 if patch.pop("expected_version") != self.record["version"]:
                     return httpx.Response(409, json={"message": "Version changed"})
+                failure_intent = patch.pop("failure_graph_run_id", None)
+                if failure_intent is not None:
+                    assert failure_intent == self.record["graph_run_id"]
                 self.record.update(patch)
                 self.record["version"] += 1
                 if "runtime" in patch:
@@ -115,8 +119,8 @@ class Service:
                 if "error" in patch:
                     self.record["phase"] = "failed"
             return httpx.Response(200, json=self.record)
-        if path.startswith("/api/v1/research/responses/"):
-            assert request.url.params["version"] == "1"
+        if path.startswith("/api/v1/integration/answers/"):
+            assert path.endswith("/versions/1")
             response = copy.deepcopy(self.response)
             response["content"]["declarations"] = self.record["request"]["outputs"]
             return httpx.Response(200, json=response)

@@ -18,7 +18,7 @@ from stratifyx.core.api_error import ApiError
 from .contracts import Contract, ErrorResponse, NonBlank, RunRequest
 from .credentials import BearerAuth, Token
 from .saved_outputs import SavedOutputManifest
-from .responses import ResearchResponseContent
+from .responses import ResearchAnswerRevision as ResearchAnswerRevision
 
 
 class ResearchPhase(StrEnum):
@@ -48,8 +48,11 @@ class ExecutionAttachment(Contract):
     execution_id: NonBlank
 
 
-class AttachedExecution(ExecutionAttachment):
+class ExecutionDashboard(ExecutionAttachment):
     study_id: NonBlank
+
+
+class AttachedExecution(ExecutionDashboard):
     generation_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
@@ -74,6 +77,7 @@ class ResearchRecord(Contract):
     output_manifest: SavedOutputManifest | None = None
     error: ErrorResponse | None = None
     execution_attachments: list[AttachedExecution] | None = None
+    dashboards: list[ExecutionDashboard] | None = None
 
     @field_validator("phase", mode="before")
     @classmethod
@@ -83,23 +87,6 @@ class ResearchRecord(Contract):
         if isinstance(value, str):
             return ResearchPhase(value)
         raise ValueError("Invalid research phase")
-
-
-class AnswerExecutionReceipt(Contract):
-    execution_id: NonBlank
-    native_request_id: Annotated[str, Field(pattern=r"^req_[0-9a-f]{32}$")]
-    output_version: Annotated[int, Field(ge=1)]
-    output_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
-
-
-class ResearchAnswerRevision(Contract):
-    response_id: Annotated[str, Field(pattern=r"^rsp_[0-9a-f]{64}$")]
-    request_id: Annotated[str, Field(pattern=r"^req_[0-9a-f]{32}$")]
-    thread_id: NonBlank
-    version: Annotated[int, Field(ge=1)]
-    published_at_ms: Annotated[int, Field(ge=0)]
-    content: ResearchResponseContent
-    sources: list[AnswerExecutionReceipt]
 
 
 class CreateResearch(Contract):
@@ -115,11 +102,9 @@ class UpdateResearch(Contract):
     phase: Literal["active", "needs_input"] | None = None
     graph_run_id: str | None = None
     prior_graph_run_id: str | None = None
+    failure_graph_run_id: str | None = None
     current_execution_id: str | None = None
     native_execution_request_id: str | None = None
-    response_id: str | None = None
-    response_version: int | None = None
-    output_manifest: SavedOutputManifest | None = None
     error: ErrorResponse | None = None
 
 
@@ -231,15 +216,18 @@ class ResearchOperationsClient:
             raise ValueError("Invalid research identity")
         return quote(value, safe="")
 
-    async def get_answer(self, response_id: str, *, version: int) -> ResearchAnswerRevision:
-        if type(version) is not int or version < 1 or version > 9_007_199_254_740_991:
+    async def get_answer(self, response_id: str, *, version: int | None = None) -> ResearchAnswerRevision:
+        if version is not None and (type(version) is not int or not 1 <= version <= 9_007_199_254_740_991):
             raise ValueError("Provide an exact positive answer revision")
+        path = f"/answers/{self._segment(response_id)}"
+        if version is not None:
+            path += f"/versions/{version}"
         data = await self._request_bytes(
-            "GET", f"/answers/{self._segment(response_id)}/versions/{version}", None, None,
+            "GET", path, None, None,
             limit=4 * 1024 * 1024 + 512 * 1024,
         )
         answer = ResearchAnswerRevision.model_validate_json(data)
-        if answer.response_id != response_id or answer.version != version:
+        if answer.response_id != response_id or (version is not None and answer.version != version):
             raise ValueError("Platform returned a different answer revision")
         return answer
 
@@ -284,11 +272,9 @@ class ResearchOperationsClient:
         phase: Literal["active", "needs_input"] | ResearchPhase | None = None,
         graph_run_id: str | None = None,
         prior_graph_run_id: str | None = None,
+        failure_graph_run_id: str | None = None,
         current_execution_id: str | None = None,
         native_execution_request_id: str | None = None,
-        response_id: str | None = None,
-        response_version: int | None = None,
-        output_manifest: SavedOutputManifest | None = None,
         error: ErrorResponse | None = None,
         request_options: OperationRequestOptions | None = None,
     ) -> ResearchRecord:
@@ -301,11 +287,9 @@ class ResearchOperationsClient:
                     "phase": str(phase) if phase is not None else None,
                     "graph_run_id": graph_run_id,
                     "prior_graph_run_id": prior_graph_run_id,
+                    "failure_graph_run_id": failure_graph_run_id,
                     "current_execution_id": current_execution_id,
                     "native_execution_request_id": native_execution_request_id,
-                    "response_id": response_id,
-                    "response_version": response_version,
-                    "output_manifest": output_manifest.to_wire() if output_manifest else None,
                     "error": error.to_wire() if error else None,
                 }.items()
                 if value is not None

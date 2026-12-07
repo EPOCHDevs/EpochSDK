@@ -12,7 +12,7 @@ import pytest
 from langgraph_sdk.client import LangGraphClient
 from mcp import Client
 from stratifyx import AsyncStratifyX
-from test_supervisor import INTERRUPT, RUN, THREAD, job
+from test_supervisor import INTERRUPT, RUN, job
 
 from epoch_sdk import RunRequest
 from epoch_sdk.research import EpochClient, ResearchCompleted, ResearchError
@@ -20,6 +20,7 @@ from epoch_sdk.supervisor import Answer, Answers, NeedsInput, SupervisorClient
 from epoch_sdk.workflow_mcp import create_server
 
 REQUEST_ID = "req_" + "1" * 32
+THREAD = "e5007dd1-72eb-5070-b662-9a4f50e9d3ee"
 REQUEST = {
     "task": "Compare sales",
     "context": ["Annual values"],
@@ -48,6 +49,8 @@ def saved_response():
         "study_id": "study-one",
         "version": 1,
         "published_at_ms": 1,
+        "sources": [{"execution_id": "new", "native_request_id": REQUEST_ID,
+                     "output_version": 1, "output_sha256": "a" * 64}],
         "content": {
             "declarations": REQUEST["outputs"],
             "outputs": [
@@ -102,6 +105,7 @@ async def clients(
     def answer():
         value = saved_response()
         if no_execution:
+            value["sources"] = []
             value.pop("primary_execution_id")
             value.pop("study_id")
         return value
@@ -116,7 +120,8 @@ async def clients(
         path = request.url.path
         assert request.headers["Authorization"] == "Bearer fixture"
         if path == "/api/v1/integration/requests" and request.method == "POST":
-            accepted = json.loads(request.content)["request"]
+            admission = json.loads(request.content)
+            accepted = admission["request"]
             records.update(
                 {"interaction": "interactive",
                     "request_id": REQUEST_ID,
@@ -125,6 +130,8 @@ async def clients(
                     "updated_at_ms": 1,
                     "phase": "accepted",
                     "request": accepted,
+                    "operation_id": admission["operation_id"],
+                    "launch": admission["launch"],
                 }
             )
             return httpx.Response(200, json=copy.deepcopy(records))
@@ -132,6 +139,9 @@ async def clients(
             if request.method == "PATCH":
                 body = json.loads(request.content)
                 assert body.pop("expected_version") == records["version"]
+                failure_intent = body.pop("failure_graph_run_id", None)
+                if failure_intent is not None:
+                    assert failure_intent == records["graph_run_id"]
                 records.update(body)
                 records["version"] += 1
                 if "runtime" in body:
@@ -143,7 +153,7 @@ async def clients(
             else:
                 assert request.method == "GET"
             return httpx.Response(200, json=copy.deepcopy(records))
-        if path == "/api/v1/research/responses/" + saved_response()["response_id"]:
+        if path.startswith("/api/v1/integration/answers/" + saved_response()["response_id"]):
             if missing_response:
                 return httpx.Response(
                     404,
@@ -153,8 +163,7 @@ async def clients(
                         "timestamp": "2026-10-18T00:00:00Z",
                     },
                 )
-            if "version" in request.url.params:
-                assert request.url.params["version"] == "1"
+            assert path.endswith("/versions/1")
             return httpx.Response(200, json=answer())
         if path == "/api/v1/studies/executions/new":
             return httpx.Response(
@@ -162,68 +171,63 @@ async def clients(
             )
         raise AssertionError(f"Unexpected native call: {request.method} {path}")
 
+    run_state = None
+
+    def settle_graph():
+        nonlocal waits, run_state
+        waits += 1
+        reference = {key: value for key, value in answer().items()
+                     if key not in {"content", "published_at_ms", "sources", "response_plan"}}
+        result = {"authority_turn_id": "user-turn:" + REQUEST_ID,
+                  "execution_ids": ["new"], "published_response": reference}
+        if terminal_failure:
+            result.pop("published_response")
+            result["next_action_outcomes"] = {"failed": {
+                "tool_call_id": "failed-call", "tool_name": "run_study", "subject": "sales",
+                "status": "failed", "detail": "The selected execution failed.", "execution_id": "new",
+            }}
+        elif publication_error is not None:
+            result.pop("published_response")
+            result["publication_error"] = publication_error
+        elif interrupt and waits == 1:
+            result.pop("published_response")
+        elif not missing_response:
+            # The publisher settles the durable record as part of the accepted graph work.
+            records.update(phase="outputs_recorded", response_id=answer()["response_id"], response_version=1)
+            if not no_execution:
+                records["current_execution_id"] = "new"
+            records["version"] += 1
+        run_state = result
+        return result
+
     def graph(request):
-        nonlocal waits
         graph_calls.append(request)
-        if request.method == "POST" and request.url.path == "/threads":
+        path = request.url.path
+        if request.method == "POST" and path == "/threads":
             return httpx.Response(200, json={"thread_id": THREAD})
-        if request.method == "POST" and request.url.path == f"/threads/{THREAD}/runs/wait":
-            # Backend accepted the full request/runtime before agent submission.
-            assert records["runtime"]["thread_id"] == THREAD
+        if request.method == "GET" and path == f"/threads/{THREAD}/state":
+            return httpx.Response(200, json={"values": {}, "interrupts": [], "next": []})
+        if request.method == "POST" and path == f"/threads/{THREAD}/runs":
             body = json.loads(request.content)
-            waits += 1
-            if waits == 1:
-                assert body["input"]["sdk_request_id"] == REQUEST_ID
-                assert body["input"]["messages"][0]["id"] == REQUEST_ID
-                assert "Row count" in body["input"]["messages"][0]["content"]
-            else:
-                assert "input" not in body and "resume" in body["command"]
-            assert body["durability"] == "sync"
-            reference = {
-                key: value
-                for key, value in answer().items()
-                if key not in {"content", "published_at_ms"}
-            }
-            result = {
-                "authority_turn_id": "user-turn:" + REQUEST_ID,
-                "execution_ids": ["new"],
-                "published_response": reference,
-            }
-            if terminal_failure:
-                result.pop("published_response")
-                result["next_action_outcomes"] = {
-                    "failed": {
-                        "tool_call_id": "failed-call",
-                        "tool_name": "run_study",
-                        "subject": "sales",
-                        "status": "failed",
-                        "detail": "The selected execution failed.",
-                        "execution_id": "new",
-                    }
-                }
-            if publication_error is not None:
-                result.pop("published_response")
-                result["publication_error"] = {
-                    **publication_error,
-                    "gaps": None,
-                    "questions": None,
-                    "recommended_task": None,
-                    "data_requirements": None,
-                    "access_requirements": None,
-                }
-            if interrupt and waits == 1:
-                result = {
-                    "authority_turn_id": "user-turn:" + REQUEST_ID,
-                    "__interrupt__": [INTERRUPT],
-                }
-            return httpx.Response(
-                200,
-                json=result,
-                headers={
-                    "Content-Location": f"/threads/{THREAD}/runs/{RUN}",
-                },
-            )
-        raise AssertionError(f"Unexpected graph call: {request.method} {request.url.path}")
+            assert body["input"]["sdk_request_id"] == REQUEST_ID
+            records.update(graph_run_id=RUN, version=records["version"] + 1)
+            settle_graph()
+            return httpx.Response(200, json={"run_id": RUN, "metadata": body["metadata"]})
+        if request.method == "POST" and path == f"/threads/{THREAD}/history":
+            assert run_state is not None
+            return httpx.Response(200, json=[{"values": run_state, "next": [],
+                "interrupts": [INTERRUPT] if interrupt and waits == 1 else []}])
+        if request.method == "GET" and path == f"/threads/{THREAD}/runs/{RUN}":
+            return httpx.Response(200, json={"run_id": RUN, "status": "success",
+                "metadata": {"epoch_sdk_request_id": REQUEST_ID}})
+        if request.method == "GET" and path == f"/threads/{THREAD}/runs/{RUN}/join":
+            return httpx.Response(200, json={})
+        if request.method == "POST" and path == f"/threads/{THREAD}/runs/wait":
+            body = json.loads(request.content)
+            assert "input" not in body and "resume" in body["command"]
+            return httpx.Response(200, json=settle_graph(),
+                headers={"Content-Location": f"/threads/{THREAD}/runs/{RUN}"})
+        raise AssertionError(f"Unexpected graph call: {request.method} {path}")
 
     async with (
         httpx.AsyncClient(
@@ -264,7 +268,7 @@ def test_a_fresh_client_reads_completion_without_any_graph_request():
             read = await fresh.research_status(REQUEST_ID)
             assert first == read and graph_calls == []
             assert all(call.method == "GET" for call in backend_calls)
-            assert backend_calls[-1].url.params["version"] == "1"
+            assert any(call.url.path.endswith("/versions/1") for call in backend_calls)
 
     asyncio.run(scenario())
 

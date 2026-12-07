@@ -2206,6 +2206,26 @@
           "execution_id"
         ]
       },
+      "ExecutionDashboard": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "study_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "execution_id",
+          "study_id"
+        ]
+      },
       "AttachedExecution": {
         "type": "object",
         "additionalProperties": false,
@@ -2328,6 +2348,12 @@
               "$ref": "#/components/schemas/AttachedExecution"
             }
           },
+          "dashboards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExecutionDashboard"
+            }
+          },
           "error": {
             "$ref": "#/components/schemas/ErrorResponse"
           }
@@ -2405,6 +2431,11 @@
             "type": "string",
             "pattern": "^req_[0-9a-f]{32}$"
           },
+          "failure_graph_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
           "error": {
             "$ref": "#/components/schemas/ErrorResponse"
           }
@@ -2453,7 +2484,8 @@
           },
           "request_id": {
             "type": "string",
-            "pattern": "^req_[0-9a-f]{32}$"
+            "minLength": 1,
+            "pattern": "\\S"
           },
           "thread_id": {
             "type": "string",
@@ -2478,6 +2510,29 @@
             "items": {
               "$ref": "#/components/schemas/AnswerExecutionReceipt"
             }
+          },
+          "primary_execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "study_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "extension": {
+            "type": "object"
+          },
+          "ai_text": {
+            "type": "object"
+          },
+          "acquisition_provenance": {
+            "type": "object"
+          },
+          "reuse_limitation": {
+            "type": "string",
+            "const": "retired_response_plan"
           }
         },
         "required": [
@@ -2894,6 +2949,119 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResearchRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Platform error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Platform error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Platform error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Platform error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Platform error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Platform error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Platform error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Platform error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/answers/{answerId}": {
+      "get": {
+        "operationId": "getLatestResearchAnswer",
+        "security": [
+          {
+            "user": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "answerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^rsp_[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The latest committed answer revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchAnswerRevision"
                 }
               }
             }

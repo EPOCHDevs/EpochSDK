@@ -643,7 +643,7 @@
             "Platform GET /api/v1/integration/requests/{requestId} (getSdkRequest)",
             "Backend GET /api/v1/integration/execution-requests/{requestId} (getSdkExecutionRequest)",
             "Backend GET /api/v1/studies/executions/{executionId} and /study (the completed run and its study)",
-            "Backend GET /api/v1/research/responses/{responseId} (getResearchResponse)",
+            "Platform GET /api/v1/integration/answers/{answerId}/versions/{version} (getResearchAnswerRevision)",
             "EpochAI LangGraph threads.get_state for pending interrupts"
           ],
           "sdk": "EpochClient.research_status(request_id)",
@@ -1344,7 +1344,7 @@
         "x-epoch-reuses": {
           "native": [
             "Platform GET /api/v1/integration/requests/{requestId} (getSdkRequest)",
-            "Backend GET /api/v1/research/responses/{responseId} (getResearchResponse)",
+            "Platform GET /api/v1/integration/answers/{answerId}/versions/{version} (getResearchAnswerRevision)",
             "Backend GET /api/v1/integration/execution-requests/by-handle/{operationId} (getSdkExecutionRequestByHandle)",
             "Backend GET /api/v1/studies/executions/{executionId}/study",
             "Backend POST /api/v1/integration/execution-requests (createSdkExecutionRequest)",
@@ -1586,7 +1586,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SavedResearchResponse"
+                  "$ref": "#/components/schemas/ResearchAnswerRevision"
                 }
               }
             }
@@ -1647,7 +1647,7 @@
         ],
         "x-epoch-reuses": {
           "native": [
-            "Backend GET /api/v1/research/responses/{responseId} (getResearchResponse)"
+            "Platform GET /api/v1/integration/answers/{answerId}/versions/{version} (getResearchAnswerRevision)"
           ],
           "sdk": "EpochClient.response(response_id, version=...)"
         }
@@ -3242,6 +3242,40 @@
           "question_index"
         ],
         "title": "Answer"
+      },
+      "AnswerExecutionReceipt": {
+        "properties": {
+          "execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Execution Id"
+          },
+          "native_request_id": {
+            "type": "string",
+            "pattern": "^req_[0-9a-f]{32}$",
+            "title": "Native Request Id"
+          },
+          "output_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Output Version"
+          },
+          "output_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Output Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "execution_id",
+          "native_request_id",
+          "output_version",
+          "output_sha256"
+        ],
+        "title": "AnswerExecutionReceipt"
       },
       "Answers": {
         "properties": {
@@ -6120,6 +6154,22 @@
         "title": "ExecutionAnswer",
         "description": "The run's declared answer, or a prepared report's. It stops when the run stops."
       },
+      "ExecutionAttachment": {
+        "properties": {
+          "execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Execution Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "execution_id"
+        ],
+        "title": "ExecutionAttachment"
+      },
       "ExecutionCommentaryPin": {
         "properties": {
           "input_sha256": {
@@ -7067,6 +7117,20 @@
               }
             ],
             "title": "Response"
+          },
+          "dashboards": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dashboards"
           }
         },
         "additionalProperties": false,
@@ -7725,6 +7789,86 @@
           }
         ]
       },
+      "ResearchAnswerRevision": {
+        "properties": {
+          "response_id": {
+            "type": "string",
+            "pattern": "^rsp_[0-9a-f]{64}$",
+            "title": "Response Id"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Request Id"
+          },
+          "thread_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Thread Id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "primary_execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Primary Execution Id"
+          },
+          "study_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Study Id"
+          },
+          "extension": {
+            "$ref": "#/components/schemas/ExecutionExtensionProvenance"
+          },
+          "acquisition_provenance": {
+            "$ref": "#/components/schemas/AcquisitionProvenanceReference"
+          },
+          "ai_text": {
+            "$ref": "#/components/schemas/AiTextSkipped"
+          },
+          "reuse_limitation": {
+            "type": "string",
+            "const": "retired_response_plan",
+            "title": "Reuse Limitation"
+          },
+          "published_at_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Published At Ms"
+          },
+          "content": {
+            "$ref": "#/components/schemas/ResearchResponseContent"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerExecutionReceipt"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "response_id",
+          "request_id",
+          "thread_id",
+          "version",
+          "published_at_ms",
+          "content",
+          "sources"
+        ],
+        "title": "ResearchAnswerRevision",
+        "description": "An immutable response committed by the research publisher."
+      },
       "ResearchAnswers": {
         "properties": {
           "answers": {
@@ -7767,6 +7911,13 @@
         "properties": {
           "request": {
             "$ref": "#/components/schemas/RunRequest"
+          },
+          "execution_attachments": {
+            "items": {
+              "$ref": "#/components/schemas/ExecutionAttachment"
+            },
+            "type": "array",
+            "title": "Execution Attachments"
           },
           "conversation_key": {
             "anyOf": [
@@ -8936,79 +9087,6 @@
           "saved_at"
         ],
         "title": "SavedDataset"
-      },
-      "SavedResearchResponse": {
-        "properties": {
-          "response_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Response Id"
-          },
-          "request_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Request Id"
-          },
-          "thread_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Thread Id"
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Version"
-          },
-          "primary_execution_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Primary Execution Id"
-          },
-          "study_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Study Id"
-          },
-          "extension": {
-            "$ref": "#/components/schemas/ExecutionExtensionProvenance"
-          },
-          "acquisition_provenance": {
-            "$ref": "#/components/schemas/AcquisitionProvenanceReference"
-          },
-          "ai_text": {
-            "$ref": "#/components/schemas/AiTextSkipped"
-          },
-          "reuse_limitation": {
-            "type": "string",
-            "const": "retired_response_plan",
-            "title": "Reuse Limitation"
-          },
-          "published_at_ms": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Published At Ms"
-          },
-          "content": {
-            "$ref": "#/components/schemas/ResearchResponseContent"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "response_id",
-          "request_id",
-          "thread_id",
-          "version",
-          "published_at_ms",
-          "content"
-        ],
-        "title": "SavedResearchResponse",
-        "description": "A Backend-owned answer revision. One query can have many named parts."
       },
       "SavedStudy": {
         "properties": {
