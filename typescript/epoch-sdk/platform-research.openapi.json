@@ -2405,19 +2405,6 @@
             "type": "string",
             "pattern": "^req_[0-9a-f]{32}$"
           },
-          "response_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S"
-          },
-          "response_version": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "output_manifest": {
-            "$ref": "#/components/schemas/SavedOutputManifest"
-          },
           "error": {
             "$ref": "#/components/schemas/ErrorResponse"
           }
