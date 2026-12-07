@@ -1677,6 +1677,17 @@
             "title": "Source Execution Id",
             "type": "string"
           },
+          "source_selection_ids": {
+            "description": "Owned, retained discovery selections whose sources are available to the study.",
+            "items": {
+              "pattern": "^selection:[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Source Selection Ids",
+            "type": "array",
+            "uniqueItems": true
+          },
           "study_id": {
             "description": "Execute this exact authorized study.",
             "minLength": 1,

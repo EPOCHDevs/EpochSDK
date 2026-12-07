@@ -178,6 +178,10 @@ class RunRequest(Contract):
     )
     task: NonBlank
     context: list[NonBlank] = Field(default_factory=list)
+    source_selection_ids: list[Annotated[str, Field(pattern=r"^selection:[a-f0-9]{64}$")]] = Field(
+        default_factory=list, max_length=16, json_schema_extra={"uniqueItems": True},
+        description="Owned, retained discovery selections whose sources are available to the study.",
+    )
     outputs: Annotated[list[OutputRequest], Field(min_length=1)]
     auto_ingest: bool = False
     study_id: NonBlank | None = Field(
@@ -192,6 +196,13 @@ class RunRequest(Contract):
     )
 
     _outputs_unique = field_validator("outputs")(_unique_outputs)
+
+    @field_validator("source_selection_ids")
+    @classmethod
+    def unique_source_selections(cls, values: list[str]) -> list[str]:
+        if len(set(values)) != len(values):
+            raise ValueError("Source selection IDs must be unique")
+        return values
 
     @model_validator(mode="after")
     def one_reference(self) -> Self:

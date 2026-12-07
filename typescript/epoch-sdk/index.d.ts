@@ -15,7 +15,7 @@ import type { DatasetBuild as BuildSchema } from "./files-api/serialization/type
 import type { DatasetBuildRequest as BuildRequestSchema } from "./files-api/serialization/types/DatasetBuildRequest.js"
 import type { DatasetPreviewPage as PreviewSchema } from "./files-api/serialization/types/DatasetPreviewPage.js"
 
-export type RunRequest = Pick<RunSchema.Raw, "task" | "outputs" | "parameters"> & { context?: string[] }
+export type RunRequest = Pick<RunSchema.Raw, "task" | "outputs" | "parameters"> & { context?: string[]; source_selection_ids?: string[] }
 export type OutputDefinition = RunRequest["outputs"][number]
 export type RunParameters = ParametersSchema.Raw
 export interface ExecutionRequest { reference: SavedStudy; parameters: RunParameters }

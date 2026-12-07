@@ -981,6 +981,17 @@
               "title": "Source Execution Id",
               "type": "string"
             },
+            "source_selection_ids": {
+              "description": "Owned, retained discovery selections whose sources are available to the study.",
+              "items": {
+                "pattern": "^selection:[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "maxItems": 16,
+              "title": "Source Selection Ids",
+              "type": "array",
+              "uniqueItems": true
+            },
             "study_id": {
               "description": "Execute this exact authorized study.",
               "minLength": 1,
@@ -1654,7 +1665,7 @@
     "type": "object"
   },
   "source_sha256": {
-    "openapi.json": "4fd9536cfaca87fd378f01ac1e406c945c820657c37957581da925a3bc52a0e4",
+    "openapi.json": "2454402fad512d632e2d5619203cef7eb501907d741b26252165d20d2edbecf8",
     "research-response.schema.json": "66b23cac5a6c7fb2c39436a67fbee130885da6b4bbdfe4078567eca2b5573431"
   }
 }
