@@ -17,9 +17,9 @@ For computed answers, the supervisor authors a separate saved-input report over
 the exact completed execution. The report uses native `execution_table`,
 `sql_program` and transforms to compute the required facts, tables and JSON.
 Optional bounded cached `llm_call` produces text for declared `response_text`,
-Markdown or `executive_summary` sinks. Backend runs the report and saves its
-declared outputs. Its confirmed receipt ends the turn; there is no final
-publication tool, inner audit agent, dashboard editor or second assistant answer.
+Markdown or `executive_summary` sinks. Native stages the accepted execution
+outputs. Platform validates the receipt and commits the saved answer before the
+research request ends.
 An original script never reads its own unfinished execution.
 
 ```mermaid
@@ -32,7 +32,8 @@ flowchart LR
     Research --> Result
     Result --> Report[Build saved-input report]
     Report --> Native[Backend runs declared outputs]
-    Native --> Saved[Saved answer and requested dashboard]
+    Native --> Publish[Platform commits sealed answer]
+    Publish --> Saved[Saved answer and requested dashboard]
     Saved --> End[Render once and end]
     Research --> Reply[Ordinary contextual reply]
     Reply --> Conversation[Persist in the conversation]
@@ -42,16 +43,15 @@ Ordinary platform discussion uses one concise reply persisted in the conversatio
 and needs no computation or native answer. For an accepted SDK request with one
 text output and no current computation, study/source reference or execution
 parameters, the normal final reply can be completed automatically through the
-existing Backend answer API. This shortcut cannot replace failed or missing
+Platform answer publisher. This shortcut cannot replace failed or missing
 computed outputs. Progress, questions and failures retain their own event paths.
 
 An answer has its own `response_id`, query `request_id`, `thread_id` and immutable
 revision `version`. It contains the requested named table, JSON and text parts.
 Separate queries can use the same execution without overwriting earlier answers.
-A completed SDK request returns the answer its turn ended with: the run's
-current accepted output revision once the agent's turn has ended. An output
-edit made in that turn replaces the first answer; callers never read the
-superseded one. The research reports `InProgress` until the turn ends.
+A completed SDK request pins its committed answer version. Publishing a later
+edit advances the answer head while leaving the request’s original pin and every
+previous version readable.
 
 Execution-backed answers name their exact completed execution. A native report's
 answer points to the report execution; its provenance retains the original source.
@@ -81,9 +81,8 @@ edit/Reset/share controls remain available.
 For SDK research, native report admission carries `research_request_id`. Backend
 confirms its immutable `native_execution_request_id` link before starting the
 report. Reconnect waits for confirmed output completion and retains the answer
-without another publication callback. `ResearchCompleted.request_id` identifies
-the research attempt; `ResearchCompleted.response.request_id` retains the report's
-native operation identity. Numerical execution status, `response_phase`, required
+without replaying the execution. `ResearchCompleted.request_id` identifies
+the research attempt and the saved answer names its accepted execution receipts. Numerical execution status, `response_phase`, required
 output failures and confirmed `extension_outputs` remain distinct.
 
 ## Reuse and replay
@@ -137,8 +136,9 @@ Current native routes:
 | Platform | POST/GET/PATCH `/api/v1/integration/requests[/{requestId}]` |
 | Platform | GET `/api/v1/integration/requests/by-handle/{operationId}` |
 | Backend | POST/GET `/api/v1/integration/execution-requests[/{requestId}]` and GET `by-handle/{operationId}` |
-| Backend | POST `/api/v1/research/requests/{requestId}/response` |
-| Backend | GET `/api/v1/research/responses/{responseId}?version=...` |
+| Platform | GET `/api/v1/integration/answers/{answerId}[/versions/{version}]` |
+| Platform | GET/POST `/api/v1/integration/execution-answers/{executionId}` |
+| Platform | GET `/api/v1/integration/answers/{answerId}/acquisition-provenance` |
 | Backend | POST `/api/v1/studies/executions/{executionId}/response-tables` |
 | LangGraph | Native state, run/wait and interrupt/resume |
 | EpochSDK/MCP | Wrap native LangGraph and generated StratifyX clients |

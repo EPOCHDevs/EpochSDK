@@ -14028,69 +14028,6 @@
         "type": "object",
         "x-native-schema-name": "ReferenceLineSchema"
       },
-      "Native_ResearchResponseRecord": {
-        "additionalProperties": false,
-        "properties": {
-          "acquisition_provenance": {
-            "$ref": "#/components/schemas/Native_AcquisitionProvenanceReference"
-          },
-          "ai_text": {
-            "$ref": "#/components/schemas/Native_AiTextSkipped"
-          },
-          "content": {
-            "$ref": "#/components/schemas/Native_SdkContract_ResearchResponseContent"
-          },
-          "extension": {
-            "$ref": "#/components/schemas/Native_ExecutionExtensionProvenance"
-          },
-          "primary_execution_id": {
-            "type": "string"
-          },
-          "published_at_ms": {
-            "maximum": 9223372036854775807,
-            "minimum": -9223372036854775808,
-            "type": "integer"
-          },
-          "request_id": {
-            "type": "string"
-          },
-          "response_id": {
-            "type": "string"
-          },
-          "reuse_limitation": {
-            "$ref": "#/components/schemas/Native_ResearchResponseReuseLimitation"
-          },
-          "study_id": {
-            "type": "string"
-          },
-          "thread_id": {
-            "type": "string"
-          },
-          "version": {
-            "maximum": 9223372036854775807,
-            "minimum": -9223372036854775808,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "response_id",
-          "request_id",
-          "thread_id",
-          "version",
-          "published_at_ms",
-          "content"
-        ],
-        "title": "epoch_stratifyx::server::ResearchResponseRecord",
-        "type": "object",
-        "x-native-schema-name": "ResearchResponseRecord"
-      },
-      "Native_ResearchResponseReuseLimitation": {
-        "enum": [
-          "retired_response_plan"
-        ],
-        "type": "string",
-        "x-native-schema-name": "ResearchResponseReuseLimitation"
-      },
       "Native_ResearchResponseTableOrder": {
         "additionalProperties": false,
         "properties": {
@@ -19067,6 +19004,10 @@
           "request_id": {
             "minLength": 1,
             "pattern": "\\S",
+            "type": "string"
+          },
+          "research_request_id": {
+            "pattern": "^req_[0-9a-f]{32}$",
             "type": "string"
           },
           "response_id": {
@@ -27922,6 +27863,183 @@
         ]
       }
     },
+    "/api/v1/integration/answers/{answerId}/acquisition-provenance": {
+      "get": {
+        "operationId": "getAnswerAcquisitionProvenance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "answerId",
+            "required": true,
+            "schema": {
+              "pattern": "^rsp_[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next_offset": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "offset": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "records": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "reference": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "reference",
+                    "offset",
+                    "records",
+                    "next_offset"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of the answer\u2019s frozen acquisition provenance"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/integration/answers/{answerId}/versions/{version}": {
       "get": {
         "operationId": "getResearchAnswerRevision",
@@ -27956,6 +28074,259 @@
               }
             },
             "description": "An exact committed answer revision"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/integration/execution-answers/{executionId}": {
+      "get": {
+        "operationId": "getExecutionAnswer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "executionId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "output_version",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_ResearchAnswerRevision"
+                }
+              }
+            },
+            "description": "The committed answer of the selected execution output"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Platform_PlatformError"
+                }
+              }
+            },
+            "description": "Platform error envelope"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "publishExecutionAnswer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "executionId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Platform_AnswerExecutionReceipt"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Platform_ResearchAnswerRevision"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "The committed answer or an output without an answer"
           },
           "400": {
             "content": {
@@ -28977,354 +29348,6 @@
           {
             "BearerAuth": []
           }
-        ]
-      }
-    },
-    "/api/v1/research/responses/{responseId}": {
-      "get": {
-        "description": "Existing EpochBackend native API. Use the configured Backend origin. The owning service validates the exact caller/source contract.",
-        "operationId": "getResearchResponse",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "responseId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Optional immutable response revision",
-            "in": "query",
-            "name": "version",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "examples": {
-                  "nativeExtension": {
-                    "value": {
-                      "content": {
-                        "declarations": [
-                          {
-                            "name": "orders_by_asset",
-                            "schema": [
-                              {
-                                "name": "asset",
-                                "nullable": false,
-                                "type": "string"
-                              },
-                              {
-                                "name": "side",
-                                "nullable": false,
-                                "type": "string"
-                              },
-                              {
-                                "name": "orders",
-                                "nullable": true,
-                                "type": "int64"
-                              },
-                              {
-                                "name": "quantity",
-                                "nullable": true,
-                                "type": "float64"
-                              }
-                            ],
-                            "type": "table"
-                          },
-                          {
-                            "name": "counts",
-                            "schema": {
-                              "additionalProperties": false,
-                              "properties": {
-                                "orders": {
-                                  "type": [
-                                    "integer",
-                                    "null"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "orders"
-                              ],
-                              "type": "object"
-                            },
-                            "type": "json"
-                          }
-                        ],
-                        "outputs": [
-                          {
-                            "name": "orders_by_asset",
-                            "schema": [
-                              {
-                                "name": "asset",
-                                "nullable": false,
-                                "type": "string"
-                              },
-                              {
-                                "name": "side",
-                                "nullable": false,
-                                "type": "string"
-                              },
-                              {
-                                "name": "orders",
-                                "nullable": true,
-                                "type": "int64"
-                              },
-                              {
-                                "name": "quantity",
-                                "nullable": true,
-                                "type": "float64"
-                              }
-                            ],
-                            "source": {
-                              "execution_id": "e5b2c82d-73a1-4875-a2c1-575509be427b",
-                              "field_ids": [
-                                "asset",
-                                "side",
-                                "orders",
-                                "quantity"
-                              ],
-                              "row_count": 2,
-                              "table": "rqt_1b77e5f8580cf32d76bdf0d49f88e0569a4d9787e9aceadfb15e871f07dd5fd7"
-                            },
-                            "type": "table"
-                          },
-                          {
-                            "name": "counts",
-                            "type": "json",
-                            "value": {
-                              "orders": 3
-                            }
-                          }
-                        ]
-                      },
-                      "extension": {
-                        "compiled_schema_version": 77,
-                        "config_sha256": "729b6e8d58af4999435925aacdccf3034b48947945abbb938d060ed8e1b0c9e4",
-                        "execution_id": "e5b2c82d-73a1-4875-a2c1-575509be427b",
-                        "execution_parameter_bindings": {},
-                        "input_snapshot_sha256": "09398095a9c6b5fbb4f7e92b504c75789de36144367d2a7d0e06e34445c9b66e",
-                        "inputs": [
-                          {
-                            "content_sha256": "3b18940d5a7b47f2a8f1d77a95363c1eff6f4f7917cae8183e8705872193e250",
-                            "generation_sha256": "71ac2b626bed4f3f13fd203290d3c42eceed253ccf0bf7e8ca9c3453ca2ae20f",
-                            "relation_id": "analysis:input.trades",
-                            "schema_sha256": "c26b5514406df05df122d8b8512c7bdc0576fcfbc98f6c2660abb691f765812a"
-                          }
-                        ],
-                        "output_declarations_sha256": "13fdf74d85d87fc14baaa9be4c89db81bc3ab2343c5d5fa8aade5b4c04f99bcb",
-                        "source_execution_id": "original",
-                        "study_id": "extension-study"
-                      },
-                      "primary_execution_id": "e5b2c82d-73a1-4875-a2c1-575509be427b",
-                      "published_at_ms": 1792671187391,
-                      "request_id": "req_a4e0766bed54a49947e6b6e2ec18bb54",
-                      "response_id": "rsp_68d4163b30c53b0e8901a363205f998b51e7078913cb177e1de9b3b9e02222d0",
-                      "study_id": "extension-study",
-                      "thread_id": "e5b2c82d-73a1-4875-a2c1-575509be427b",
-                      "version": 1
-                    }
-                  }
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Native_ResearchResponseRecord"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Native_ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Native_ErrorResponse"
-                }
-              }
-            },
-            "description": "Not found"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "servers": [
-          {
-            "url": "http://{host}:{port}",
-            "variables": {
-              "host": {
-                "default": "localhost",
-                "description": "StratifyX server host"
-              },
-              "port": {
-                "default": "9000",
-                "description": "StratifyX server port"
-              }
-            }
-          }
-        ],
-        "summary": "Read the latest or a chosen saved research response revision",
-        "tags": [
-          "ResearchResponses"
-        ]
-      }
-    },
-    "/api/v1/research/responses/{responseId}/acquisition-provenance": {
-      "get": {
-        "description": "Existing EpochBackend native API. Use the configured Backend origin. The owning service validates the exact caller/source contract.",
-        "operationId": "getResearchResponseAcquisitionProvenance",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "responseId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Optional immutable answer revision",
-            "in": "query",
-            "name": "version",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "description": "Zero-based record offset",
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "description": "From 1 to 1000 records, bounded to 4 MiB; default 50",
-            "in": "query",
-            "name": "page_size",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "examples": {
-                  "nativeExtension": {
-                    "value": {
-                      "next_offset": 1,
-                      "offset": 0,
-                      "records": [
-                        {
-                          "execution_id": "execution-one",
-                          "source": {
-                            "acquisitions": [
-                              {
-                                "acquired_at": "2026-10-27T09:00:00Z",
-                                "origin": "cache_hit",
-                                "payload_id": "immutable-payload",
-                                "provider_endpoint": "FMP.IncomeStatement",
-                                "read_completed_at": "2026-10-28T10:00:00Z",
-                                "served_stale": false
-                              }
-                            ],
-                            "category": "",
-                            "coordinate": "",
-                            "coordinate_fingerprint": "",
-                            "physical_request_shared": false,
-                            "provenance": "",
-                            "provider_endpoint": "FMP.IncomeStatement",
-                            "relational_grid_contract": "",
-                            "request_fingerprint": "",
-                            "rows": 0,
-                            "schema_version": 4,
-                            "source": "",
-                            "timeframe": ""
-                          },
-                          "status": "recorded"
-                        }
-                      ],
-                      "reference": {
-                        "record_count": 2,
-                        "sha256": "1425bd61e14d93ae6813618d565025ac51fadce2f8183dca312a8ee58c8e4830"
-                      }
-                    }
-                  }
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Native_AcquisitionProvenancePage"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Native_ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad request"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Native_ErrorResponse"
-                }
-              }
-            },
-            "description": "Not found"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "servers": [
-          {
-            "url": "http://{host}:{port}",
-            "variables": {
-              "host": {
-                "default": "localhost",
-                "description": "StratifyX server host"
-              },
-              "port": {
-                "default": "9000",
-                "description": "StratifyX server port"
-              }
-            }
-          }
-        ],
-        "summary": "Read a bounded page of acquisition facts frozen with the saved answer",
-        "tags": [
-          "ResearchResponses"
         ]
       }
     },
@@ -33086,8 +33109,6 @@
       "/api/v1/integration/execution-requests/by-handle/{operationId}",
       "/api/v1/integration/execution-requests/{requestId}",
       "/api/v1/integration/execution-requests/{requestId}/commentary/{outputName}",
-      "/api/v1/research/responses/{responseId}",
-      "/api/v1/research/responses/{responseId}/acquisition-provenance",
       "/api/v1/studies/executions/{executionId}/acquisition-provenance",
       "/api/v1/studies/executions/{executionId}/inputs",
       "/api/v1/studies/executions/{executionId}/response-tables"
@@ -33263,8 +33284,6 @@
       "Native_RadarSeriesSpec",
       "Native_ReadResearchResponseTable",
       "Native_ReferenceLineSchema",
-      "Native_ResearchResponseRecord",
-      "Native_ResearchResponseReuseLimitation",
       "Native_ResearchResponseTableOrder",
       "Native_ResponseBindingKind",
       "Native_ResponseEncoding",
@@ -33373,13 +33392,15 @@
       "Native_variant_bool_int64_t_double_string",
       "Native_variant_epoch_tune__RangeSpace__epoch_tune__ChoiceSpace"
     ],
-    "sha256": "0fe435e05523e680c869be9648488120c7d61d025567f08078e8da0129810ef9",
+    "sha256": "d4506e642c9ef204c5e2d7956ac22fcadb5eb3a7054632e5f06f6ca57ee15882",
     "source": "EpochBackend/stratifyx_openapi.json"
   },
   "x-epoch-platform-research-operations": {
     "paths": [
       "/api/v1/integration/answers/{answerId}",
+      "/api/v1/integration/answers/{answerId}/acquisition-provenance",
       "/api/v1/integration/answers/{answerId}/versions/{version}",
+      "/api/v1/integration/execution-answers/{executionId}",
       "/api/v1/integration/requests",
       "/api/v1/integration/requests/by-handle/{operationId}",
       "/api/v1/integration/requests/{requestId}"
@@ -33439,7 +33460,7 @@
       "Platform_TextValue",
       "Platform_UpdateResearch"
     ],
-    "sha256": "59c893a7159a7901dd7dda7914ca53e5dcc33a65537f3e52e39ce769f3fda751",
+    "sha256": "90147858a8c810a56df0327560685962721974c34573d99768a17d71c6b58c27",
     "source": "EpochPlatform/contracts/research.openapi.json"
   },
   "x-native-parameter-sha256": "caf22be0de27dc495082f87f578214e1a9e4739a4fc1a53b4bd02066d0c57e5c",

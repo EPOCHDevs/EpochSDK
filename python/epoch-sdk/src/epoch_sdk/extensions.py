@@ -35,11 +35,11 @@ from stratifyx.types import (
 )
 
 from .responses import (
+    AnswerExecutionReceipt,
+    ResearchAnswerRevision,
     ResponseTablePage,
     SavedResearchResponse,
     read_execution_acquisition_provenance,
-    read_response,
-    read_response_acquisition_provenance,
     read_response_table_page,
 )
 
@@ -64,8 +64,23 @@ class _OutputEditOptions(TypedDict, total=False):
     report: ExecutionReportEdit
 
 
+from .research_operations import ResearchOperationsClient
+
+
 class ExecutionExtensionClient:
     backend: AsyncStratifyX
+    research_operations: ResearchOperationsClient
+
+    async def _publish_execution_output(self, record: SdkExecutionRecord) -> ResearchAnswerRevision | None:
+        if record.extension_outputs is None or record.extension_outputs.response is None:
+            return None
+        revision = record.output_revision
+        if revision is None or revision.execution_id != record.execution_id:
+            raise ValueError("The prepared answer requires an accepted execution output revision")
+        return await self.research_operations.publish_execution_answer(AnswerExecutionReceipt(
+            execution_id=revision.execution_id, native_request_id=record.request_id,
+            output_version=revision.version, output_sha256=revision.sha256,
+        ))
 
     async def execution_outputs(self, execution_id: str, *, revision: int | None = None) -> SdkExecutionRecord:
         """Read current accepted outputs, or pin a historical output revision.
@@ -150,11 +165,13 @@ class ExecutionExtensionClient:
         """Read the answer pinned by the selected output revision; dashboard-only runs return None."""
         record = await self.execution_outputs(execution_id, revision=revision)
         outputs = record.extension_outputs
-        if outputs is None or outputs.response_id is None or outputs.response_version is None:
-            if record.response_id is not None and record.response_version is not None:
-                return await self.response(record.response_id, version=record.response_version)
+        if outputs is None or outputs.response is None:
             return None
-        return await self.response(outputs.response_id, version=outputs.response_version)
+        output_revision = record.output_revision
+        if output_revision is None:
+            raise ValueError("The accepted answer has no execution output revision")
+        return await self.research_operations.get_execution_answer(
+            execution_id, output_version=output_revision.version)
 
     async def extension_inputs(
         self, execution_id: str, *, tables: Sequence[str],
@@ -283,15 +300,15 @@ class ExecutionExtensionClient:
         self, response_id: str, *, version: int | None = None
     ) -> SavedResearchResponse:
         """Read a saved answer with its source attribution, without a graph call."""
-        return await read_response(self.backend, response_id, version=version)
+        return await self.research_operations.get_answer(response_id, version=version)
 
     async def response_provenance(
         self, response_id: str, *, version: int | None = None,
         offset: int = 0, page_size: int = 50,
     ) -> AcquisitionProvenancePage:
         """Page the immutable source receipts retained with an answer."""
-        return await read_response_acquisition_provenance(
-            self.backend, response_id, version=version, offset=offset, page_size=page_size)
+        return await self.research_operations.get_answer_provenance(
+            response_id, version=version, offset=offset, page_size=page_size)
 
     async def execution_provenance(
         self, execution_id: str, *, expected_sha256: str | None = None,

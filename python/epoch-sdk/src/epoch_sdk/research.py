@@ -523,23 +523,18 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                 or provenance.source_execution_id != (record.request.source_execution_id or "")
                 or provenance.additional_sources != record.request.additional_sources
                 or any(provenance.execution_parameter_bindings.get(name) != value
-                       for name, value in (record.request.execution_parameter_bindings or {}).items())
-                or outputs.response_id != record.response_id or outputs.response_version != record.response_version
-                or (record.response_id is None) != (record.response_version is None)):
+                       for name, value in (record.request.execution_parameter_bindings or {}).items())):
             raise ValueError("The ordinary publication differs from its exact execution/output pins")
-        if record.response_id is None:
+        if outputs.response is None:
             if answer is not None:
-                raise ValueError("The ordinary publication has no declared answer pin")
+                raise ValueError("The accepted execution has no prepared answer")
             return None
         if answer is None:
-            answer = await self.response(record.response_id, version=record.response_version)
-        # An accepted output revision publishes its answer under the edit's own request.
-        revised = record.output_revision is not None and record.output_revision.version > 1
-        if ((not revised and answer.request_id != record.request_id) or answer.response_id != record.response_id
-                or answer.version != record.response_version or answer.primary_execution_id != record.execution_id
+            answer = await self._publish_execution_output(record)
+        if (answer is None or answer.primary_execution_id != record.execution_id
                 or answer.study_id != record.request.study_id or answer.extension != provenance
                 or answer.thread_id != (record.request.thread_id or record.execution_id)):
-            raise ValueError("The ordinary answer differs from its exact native publication")
+            raise ValueError("The answer differs from the exact accepted execution output")
         return answer
 
     async def _execution_admission_conflict(self, operation_id: str, error: ApiError) -> EpochError:
@@ -643,22 +638,9 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                     or child.extension_outputs.provenance.base_presentation != child.request.base_presentation
                     or any(child.extension_outputs.provenance.execution_parameter_bindings.get(name) != value
                            for name, value in (child.request.execution_parameter_bindings or {}).items())
-                    or child.extension_outputs.response_id != child.response_id
-                    or child.extension_outputs.response_version != child.response_version
-                    or (child.response_id is None) != (child.response_version is None)
-                    or child.response_version not in {None, 1}
-                    or child.response_id != record.response_id or child.response_version != record.response_version):
+):
                 raise ValueError("The report outcome differs from the admitted original and frozen report")
-            response = None
-            if record.response_id is not None:
-                if record.response_version is None:
-                    raise ValueError("The report answer has no pinned revision")
-                response = await self.response(record.response_id, version=record.response_version)
-                if (response.request_id != child.request_id or response.primary_execution_id != child.execution_id
-                        or response.study_id != child.request.study_id or response.thread_id != (child.request.thread_id or child.execution_id)
-                        or response.extension != child.extension_outputs.provenance or response.response_id != child.extension_outputs.response_id
-                        or response.version != child.extension_outputs.response_version):
-                    raise ValueError("The published report answer differs from its exact native output pins")
+            response = await self._publish_execution_output(child)
             study = result.reusable_study.model_copy(update={"report_template": record.request.report_template})
             result = result.model_copy(update={"response": response, "reusable_study": study, "report": child})
         elif record.response_phase is not None:
@@ -730,6 +712,14 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                     request_options={"max_retries": 0},
                 )
             except ApiError as error:
+                if error.status_code == 422 and execution_attachments:
+                    raise EpochError(
+                        DomainError(
+                            code="INVALID_REQUEST",
+                            message="Attach a completed saved execution you can access.",
+                            retryable=False,
+                        )
+                    ) from error
                 if error.status_code == 409:
                     raise EpochError(
                         DomainError(
@@ -904,7 +894,7 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
         if record.response_id is None or record.response_version is None:
             raise ValueError("The research request has no pinned answer")
         response = await self.response(record.response_id, version=record.response_version)
-        if (record.runtime is None or response.request_id != record.request_id
+        if (record.runtime is None or (response.research_request_id or response.request_id) != record.request_id
                 or response.thread_id != record.runtime.thread_id
                 or response.content.declarations != record.request.outputs):
             raise EpochError(DomainError(code="OUTPUT_VALIDATION_FAILED", retryable=False,

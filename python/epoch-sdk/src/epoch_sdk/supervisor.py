@@ -1098,7 +1098,7 @@ class SupervisorClient:
             return None
         answer = await self.response(record.response_id, version=record.response_version)
         if (
-            answer.request_id != record.request_id
+            (answer.research_request_id or answer.request_id) != record.request_id
             or answer.thread_id != handle.thread_id
             or answer.version != record.response_version
         ):

@@ -14,11 +14,15 @@ from urllib.parse import quote, urlsplit
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from stratifyx.core.api_error import ApiError
+from stratifyx.types import AcquisitionProvenancePage
 
 from .contracts import Contract, ErrorResponse, NonBlank, RunRequest
 from .credentials import BearerAuth, Token
 from .saved_outputs import SavedOutputManifest
-from .responses import ResearchAnswerRevision as ResearchAnswerRevision
+from .responses import (
+    AnswerExecutionReceipt, ResearchAnswerRevision as ResearchAnswerRevision,
+    _checked_provenance_page, _provenance_paging,
+)
 
 
 class ResearchPhase(StrEnum):
@@ -179,7 +183,7 @@ class ResearchOperationsClient:
         self,
         method: str,
         path: str,
-        body: CreateResearch | UpdateResearch | None,
+        body: CreateResearch | UpdateResearch | AnswerExecutionReceipt | None,
         options: OperationRequestOptions | None,
         *,
         limit: int,
@@ -229,6 +233,46 @@ class ResearchOperationsClient:
         answer = ResearchAnswerRevision.model_validate_json(data)
         if answer.response_id != response_id or (version is not None and answer.version != version):
             raise ValueError("Platform returned a different answer revision")
+        return answer
+
+    async def get_answer_provenance(
+        self, response_id: str, *, version: int | None = None, offset: int = 0, page_size: int = 50,
+    ) -> AcquisitionProvenancePage:
+        _provenance_paging(offset, page_size)
+        if version is not None and (type(version) is not int or not 1 <= version <= 9_007_199_254_740_991):
+            raise ValueError("Provide an exact positive answer revision")
+        query = f"offset={offset}&page_size={page_size}" + (f"&version={version}" if version is not None else "")
+        path = f"/answers/{self._segment(response_id)}/acquisition-provenance?{query}"
+        data = await self._request_bytes("GET", path, None, None, limit=4 * 1024 * 1024)
+        page = AcquisitionProvenancePage.model_validate_json(data)
+        return _checked_provenance_page(page, offset, page_size)
+
+    async def get_execution_answer(
+        self, execution_id: str, *, output_version: int | None = None
+    ) -> ResearchAnswerRevision:
+        path = f"/execution-answers/{self._segment(execution_id)}"
+        if output_version is not None:
+            if type(output_version) is not int or not 1 <= output_version <= 9_007_199_254_740_991:
+                raise ValueError("Provide an exact positive execution output revision")
+            path += f"?output_version={output_version}"
+        data = await self._request_bytes("GET", path, None, None, limit=4 * 1024 * 1024 + 512 * 1024)
+        answer = ResearchAnswerRevision.model_validate_json(data)
+        if not any(receipt.execution_id == execution_id
+                   and (output_version is None or receipt.output_version == output_version)
+                   for receipt in answer.sources):
+            raise ValueError("Platform returned a different accepted execution output")
+        return answer
+
+    async def publish_execution_answer(self, receipt: AnswerExecutionReceipt) -> ResearchAnswerRevision | None:
+        data = await self._request_bytes(
+            "POST", f"/execution-answers/{self._segment(receipt.execution_id)}", receipt, None,
+            limit=4 * 1024 * 1024 + 512 * 1024,
+        )
+        if json.loads(data) is None:
+            return None
+        answer = ResearchAnswerRevision.model_validate_json(data)
+        if receipt not in answer.sources:
+            raise ValueError("Platform returned a different accepted execution output")
         return answer
 
     async def create_sdk_request(
