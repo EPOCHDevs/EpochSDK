@@ -698,6 +698,8 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             raise ValueError("Automatic ingestion is outside the core research capability")
         if not wait and operation_id is None:
             raise ValueError("Nonblocking research requires a readable operation_id")
+        if request.source_selection_ids and operation_id is None:
+            operation_id = "research-" + uuid4().hex
         if operation_id is not None:
             return await self._research_operation(request, operation_id, thread_id, wait=wait)
         async with _boundary(None):
