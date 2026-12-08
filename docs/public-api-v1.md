@@ -94,6 +94,7 @@ Generated from each operation's `x-epoch-reuses` with
 `python tools/validate_public_contract.py --map`; the validator fails when this table is stale.
 
 <!-- endpoint-map:start -->
+
 | Operation | SDK method reused | Native routes | Gaps |
 | -- | -- | -- | -- |
 | `POST /v1/outputs/suggestions`<br>Suggest what you get back | – | EpochAI's structure-suggestion model role (agent_src/document_preparation/schema_suggestions.py) | – |
@@ -105,6 +106,12 @@ Generated from each operation's `x-epoch-reuses` with
 | `GET /v1/executions/{execution_id}`<br>Read an execution | `EpochClient.execution(execution_id)` | Backend GET /api/v1/studies/executions/{executionId}<br>Backend GET /api/v1/studies/executions/{executionId}/outputs (getExecutionOutputs)<br>Backend GET /api/v1/integration/execution-requests/{requestId} (getSdkExecutionRequest) | – |
 | `GET /v1/responses/{response_id}`<br>Read a saved answer | `EpochClient.response(response_id, version=...)` | Platform GET /api/v1/integration/answers/{answerId}/versions/{version} (getResearchAnswerRevision) | – |
 | `GET /v1/responses/{response_id}/tables/{table_name}`<br>Read a page of an answer table | `EpochClient.response_table(response_id, name, version=..., offset=..., page_size=...)` | Backend GET /api/v1/research/responses/{responseId}<br>Backend POST /api/v1/studies/executions/{executionId}/response-tables (readResearchResponseTable) | – |
+| `POST /v1/space/search`<br>Search Space | – | EpochAI search_space | – |
+| `POST /v1/discovery/datasets/search`<br>Search datasets | `CatalogueClient.search_dataset(...)` | Platform POST /api/v1/discovery/datasets/search | – |
+| `POST /v1/discovery/selections`<br>Select dataset sources | `CatalogueClient.select(...)` | Platform POST /api/v1/discovery/selections | – |
+| `POST /v1/files/uploads`<br>Begin a file upload | – | Platform POST /api/v1/files/uploads | – |
+| `POST /v1/files/uploads/part-link`<br>Get a file part upload link | – | Platform POST /api/v1/files/{ref}/parts | – |
+| `POST /v1/files/uploads/complete`<br>Complete a file upload | – | Platform POST /api/v1/files/{ref}/complete | – |
 | `POST /v1/files`<br>Upload a file | `EpochClient.upload_file(content, name=..., media_type=...)` | Backend GET /api/v1/files/limits (get_user_file_limits)<br>Backend POST /api/v1/files/uploads (init_file_upload)<br>Backend GET /api/v1/files/{fileRef} (get_user_file)<br>Backend PUT /api/v1/files/{fileRef}/content (upload_file_part)<br>Backend POST /api/v1/files/{fileRef}/complete (complete_file_upload) | – |
 | `POST /v1/datasets`<br>Prepare a dataset draft from a file | `EpochClient.prepare_dataset(request)` | Backend POST /api/v1/files/imports (prepare_structured_import) | – |
 | `POST /v1/datasets/reviews`<br>Save or reject dataset drafts | `EpochClient.review_datasets(request)` | Backend POST /api/v1/files/imports/review (review_structured_import) | – |
@@ -116,4 +123,5 @@ Generated from each operation's `x-epoch-reuses` with
 | `GET /.well-known/jwks.json`<br>Read token signing keys | – | Backend GET /api/v1/auth/jwks (get_epoch_jwks) | – |
 | `GET /.well-known/oauth-protected-resource`<br>Find where to sign in | – | – | Served by the v1 host from its own configuration (ENG-2510). |
 | `GET /v1/health`<br>Check the API | – | – | Served by the v1 host (ENG-2512). |
+
 <!-- endpoint-map:end -->
