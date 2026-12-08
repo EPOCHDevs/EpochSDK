@@ -34,6 +34,34 @@ schemas used by the integration contract. Native API schema generation remains
 owned by EpochBackend. The Python package carries a generated copy so installed
 clients do not need a Backend checkout.
 
+## Native completed-backtest reads
+
+The Platform-backed Native-compatible routes use the prefix
+`/api/v1/studies/executions/{executionId}`. `GET /analytics/metadata` under that
+prefix returns HTTP 503 for a corrupt accepted manifest or chart metadata. A known
+terminal run without a published artifact prefix has a valid empty HTTP 200
+result. `GET /orders` returns HTTP 409 if its accepted generation changes during
+the read. The generated clients surface the error status and response body.
+
+If a new current-generation view is acceptable, discard the conflicted response
+and explicitly read again with the same execution, page, sort and authentication.
+The fresh response may come from a newer generation. Discard pages from the
+pre-conflict view before restarting a multi-page read. Saved response-table
+pagination uses an explicit answer version and follows its own
+[versioned read contract](../docs/response-tables.md).
+
+The tested Native Python SDK (rc143) retries 409 and 503 twice by default. Use the
+per-request `request_options={"max_retries": 0}` when the caller needs to see the
+conflict before deciding whether to read the current generation. The tested
+Native TypeScript SDK (rc.121) leaves 409 to the caller and retries 503 twice by
+default. Its per-request opt-out is `{ maxRetries: 0 }`. An exhausted 503 remains
+an error.
+
+The owning Platform decision is [ENG-3377](https://linear.app/epoch-inc/issue/ENG-3377).
+The [SDK conformance checks](https://linear.app/epoch-inc/issue/ENG-3446) use the installed
+Native clients with offline transports. EpochBackend owns Native OpenAPI declarations
+and Native binding generation.
+
 `validation-cases.json` is reusable by every language client. `schema_valid`
 records what standard JSON Schema can establish; `valid` also includes semantic
 rules such as unique output/column names, permitted schema references and option
