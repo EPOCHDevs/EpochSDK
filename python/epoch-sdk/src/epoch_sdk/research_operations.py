@@ -16,8 +16,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from stratifyx.core.api_error import ApiError
 from stratifyx.types import AcquisitionProvenancePage
 
-from .contracts import Contract, ErrorResponse, NonBlank, RunRequest
+from .contracts import Contract, DomainError, ErrorResponse, NonBlank, RunRequest
 from .credentials import BearerAuth, Token
+from .errors import EpochError
 from .saved_outputs import SavedOutputManifest
 from .responses import (
     AnswerExecutionReceipt, ResearchAnswerRevision as ResearchAnswerRevision,
@@ -232,7 +233,8 @@ class ResearchOperationsClient:
         )
         answer = ResearchAnswerRevision.model_validate_json(data)
         if answer.response_id != response_id or (version is not None and answer.version != version):
-            raise ValueError("Platform returned a different answer revision")
+            raise EpochError(DomainError(code="INVALID_STATE", retryable=False,
+                                         message="Platform returned a different answer revision."))
         return answer
 
     async def get_answer_provenance(

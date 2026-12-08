@@ -104,7 +104,15 @@
         "primary_execution_id": "example_execution",
         "response_id": "rsp_1111111111111111111111111111111111111111111111111111111111111111",
         "request_id": "req_example",
-        "thread_id": "example_thread"
+        "thread_id": "example_thread",
+        "sources": [
+          {
+            "execution_id": "example_execution",
+            "native_request_id": "req_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_version": 1,
+            "output_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
       }
     }
   },
@@ -272,7 +280,15 @@
         "primary_execution_id": "example_execution",
         "response_id": "rsp_1111111111111111111111111111111111111111111111111111111111111111",
         "request_id": "req_example",
-        "thread_id": "example_thread"
+        "thread_id": "example_thread",
+        "sources": [
+          {
+            "execution_id": "example_execution",
+            "native_request_id": "req_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_version": 1,
+            "output_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
       },
       "unexpected": "reject"
     }

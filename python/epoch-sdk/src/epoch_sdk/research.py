@@ -429,28 +429,47 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
         operation_id: str | None = None,
     ) -> ChosenExecution | ExecutionAccepted:
         """Start/attach prepared work; a string reference is a completed research handle."""
-        if isinstance(reference, str):
-            research = await self.research_status(operation_id=reference)
-            if not isinstance(research, ResearchCompleted) or research.reusable_study is None:
-                raise ValueError("The research operation has no completed prepared study")
-            reference = research.reusable_study
         explicit_operation = operation_id is not None
         if operation_id is None:
             operation_id = "execute-" + uuid4().hex
         async with _boundary(None):
+            accepted = None
+            if explicit_operation and (isinstance(reference, str) or reference.report_template is None):
+                try:
+                    accepted = await self.backend.sdk_requests.get_sdk_execution_request_by_handle(
+                        operation_id, request_options={"max_retries": 0}
+                    )
+                except ApiError as error:
+                    if error.status_code != 404:
+                        raise
+                if accepted is not None and accepted.request.operation_id != operation_id:
+                    raise ValueError("The native handle returned another execution operation")
+            if isinstance(reference, str):
+                if accepted is None:
+                    research = await self.research_status(operation_id=reference)
+                    if not isinstance(research, ResearchCompleted) or research.reusable_study is None:
+                        raise ValueError("The research operation has no completed prepared study")
+                    reference = research.reusable_study
+                else:
+                    bound = await self.research_operations.get_sdk_request_by_handle(
+                        reference, request_options={"max_retries": 0}
+                    )
+                    pinned = await self._pinned_answer(bound)
+                    original = bound.source_execution_id or pinned.primary_execution_id
+                    accepted_request = accepted.request
+                    template_id = accepted_request.report_template.request_id if accepted_request.report_template else None
+                    if (bound.operation_id != reference or original is None or pinned.reuse_limitation is not None
+                            or not any(source.execution_id == original for source in pinned.sources)
+                            or accepted_request.source_execution_id != original
+                            or accepted_request.thread_id != pinned.thread_id
+                            or template_id != (bound.native_execution_request_id if bound.source_execution_id else None)
+                            or (bound.source_execution_id is None and accepted_request.study_id != pinned.study_id)):
+                        raise ValueError("The saved execution handle differs from the pinned research source")
+                    reference = SavedStudy(study_id=accepted_request.study_id, source_execution_id=original,
+                                           thread_id=accepted_request.thread_id,
+                                           report_template=accepted_request.report_template)
             bindings = None
             if reference.report_template is None:
-                accepted = None
-                if explicit_operation:
-                    try:
-                        accepted = await self.backend.sdk_requests.get_sdk_execution_request_by_handle(
-                            operation_id, request_options={"max_retries": 0}
-                        )
-                        if accepted.request.operation_id != operation_id:
-                            raise ValueError("The native handle returned another execution operation")
-                    except ApiError as error:
-                        if error.status_code != 404:
-                            raise
                 if accepted is None:
                     captured, bindings = await self._ordinary_replay_source(reference)
                 else:
@@ -491,10 +510,11 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             return await self._execution_operation(record)
 
     async def _ordinary_replay_source(
-        self, reference: SavedStudy,
+        self, reference: SavedStudy, job: JobListItem | None = None,
     ) -> tuple[ExecutionOptions | None, dict[str, ExecutionParameterValue] | None]:
         """Read the actual owned configuration; the caller supplies only the new period/override."""
-        job = await self.supervisor.execution(reference.source_execution_id)
+        if job is None:
+            job = await self.supervisor.execution(reference.source_execution_id)
         snapshot = await self.backend.studies_executions.get_the_per_execution_study_snapshot_as_run_source_assets_screen(
             reference.source_execution_id, request_options={"max_retries": 0}
         )
@@ -514,6 +534,7 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
         """Verify a single ordinary calculation's exact native publication and optional answer."""
         outputs = record.extension_outputs
         if (record.request.input_tables is not None or record.request.report_template is not None or record.error is not None
+                or record.output_cancelled is True
                 or record.execution_status is None or record.execution_status.value != "Completed"
                 or record.response_phase is None or record.response_phase.value != "outputs_recorded"
                 or outputs is None):
@@ -530,7 +551,7 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                 raise ValueError("The accepted execution has no prepared answer")
             return None
         if answer is None:
-            answer = await self._publish_execution_output(record)
+            answer = await self._read_execution_answer(record)
         if (answer is None or answer.primary_execution_id != record.execution_id
                 or answer.study_id != record.request.study_id or answer.extension != provenance
                 or answer.thread_id != (record.request.thread_id or record.execution_id)):
@@ -630,6 +651,8 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                     or child.request.report_template is not None or child.request.research_request_id is not None
                     or child.request.source_execution_id != record.execution_id
                     or child.error is not None or child.extension_outputs is None
+                    or child.output_cancelled is True
+                    or child.execution_status is None or child.execution_status.value != "Completed"
                     or child.response_phase is None or child.response_phase.value != "outputs_recorded"
                     or child.extension_outputs.provenance.source_execution_id != record.execution_id
                     or child.extension_outputs.provenance.additional_sources != child.request.additional_sources
@@ -640,11 +663,22 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                            for name, value in (child.request.execution_parameter_bindings or {}).items())
 ):
                 raise ValueError("The report outcome differs from the admitted original and frozen report")
-            response = await self._publish_execution_output(child)
+            try:
+                response = await self._read_execution_answer(child)
+            except ApiError as error:
+                if error.status_code == 404:
+                    return accepted
+                raise
             study = result.reusable_study.model_copy(update={"report_template": record.request.report_template})
             result = result.model_copy(update={"response": response, "reusable_study": study, "report": child})
         elif record.response_phase is not None:
-            result = result.model_copy(update={"response": await self._ordinary_answer(record)})
+            try:
+                response = await self._ordinary_answer(record)
+            except ApiError as error:
+                if error.status_code == 404:
+                    return accepted
+                raise
+            result = result.model_copy(update={"response": response})
         return result
 
     async def execution(self, execution_id: str) -> JobListItem:
@@ -736,6 +770,7 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             if (
                 record.response_version is not None
                 or record.error is not None
+                or (record.native_execution_request_id is not None and record.graph_run_id is None)
             ):
                 return await self._reattached(record.request_id, wait=wait)
             if record.runtime is None:
@@ -771,6 +806,7 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             if (
                 record.response_version is not None
                 or record.error is not None
+                or (record.native_execution_request_id is not None and record.graph_run_id is None)
             ):
                 return await self._reattached(record.request_id, wait=wait)
             if record.graph_run_id is None and record.response_version is None:
@@ -890,7 +926,7 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             return await self._finish(request_id, await self.supervisor.join_operation(result.handle))
         return result
 
-    async def _completed(self, record: ResearchRecord) -> ResearchCompleted:
+    async def _pinned_answer(self, record: ResearchRecord) -> ResearchAnswerRevision:
         if record.response_id is None or record.response_version is None:
             raise ValueError("The research request has no pinned answer")
         response = await self.response(record.response_id, version=record.response_version)
@@ -899,7 +935,11 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                 or response.content.declarations != record.request.outputs):
             raise EpochError(DomainError(code="OUTPUT_VALIDATION_FAILED", retryable=False,
                 message="The committed answer differs from the accepted research request."))
+        return response
 
+    async def _completed(self, record: ResearchRecord) -> ResearchCompleted:
+        response = await self._pinned_answer(record)
+        assert record.runtime is not None
         reusable = None
         execution = record.source_execution_id or response.primary_execution_id
         if (response.reuse_limitation is None and execution is not None
@@ -917,6 +957,13 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                     reusable = SavedStudy(study_id=job.definition_id, source_execution_id=execution,
                                           thread_id=record.runtime.thread_id,
                                           **({"report_template": report} if report is not None else {}))
+                    if report is not None:
+                        try:
+                            await self._ordinary_replay_source(reusable, job)
+                        except ApiError as error:
+                            if error.status_code != 404:
+                                raise
+                            reusable = None
         completed = ResearchCompleted(status="succeeded", request_id=record.request_id, response=response)
         if reusable is not None:
             completed.reusable_study = reusable

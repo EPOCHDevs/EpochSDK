@@ -1,6 +1,6 @@
 """Generated-client transport controls for one authored ordinary study; no live services."""
 
-from platform_research_fixture import supervisor_with_research
+from platform_research_fixture import answer_id, answer_source, supervisor_with_research
 import asyncio
 from copy import deepcopy
 from datetime import date
@@ -26,25 +26,33 @@ TRADING = {"cash": 123456, "currency": "USD",
            "futures_tick_snapshot": {"rules": [], "snapshot_id": "0" * 64, "working_orders_on_change": "Reject"}}
 
 
+def seal_answer(native, answer):
+    receipt = answer_source(native["execution_id"])
+    receipt["native_request_id"] = native["request_id"]
+    native["output_revision"] = {"execution_id": receipt["execution_id"], "version": receipt["output_version"],
+                                 "sha256": receipt["output_sha256"]}
+    native["extension_outputs"]["response"] = answer["content"]
+    answer["sources"] = [receipt]
+
+
 def records():
     provenance = {"execution_id": "ordinary", "study_id": "study", "source_execution_id": "",
         "compiled_schema_version": 77, "config_sha256": "1" * 64,
         "input_snapshot_sha256": "2" * 64, "output_declarations_sha256": "3" * 64,
         "execution_parameter_bindings": BINDINGS, "inputs": [], "commentary": []}
     declarations = [{"name": "measurement", "type": "json", "schema": {"type": "integer"}}]
-    answer = {"response_id": "answer", "version": 1, "request_id": OPERATION,
+    answer = {"response_id": answer_id("ordinary"), "version": 1, "request_id": OPERATION,
+        "research_request_id": RESEARCH,
         "thread_id": "thread", "primary_execution_id": "ordinary", "study_id": "study",
         "published_at_ms": 1, "extension": provenance,
         "content": {"declarations": declarations,
                     "outputs": [{"name": "measurement", "type": "json", "value": 7}]}}
     native = {"request_id": OPERATION, "execution_id": "ordinary", "created_at_ms": 1,
         "phase": "active", "execution_status": "Completed", "response_phase": "outputs_recorded",
-        "response_id": "answer", "response_version": 1,
         "request": {"operation_id": "original", "study_id": "study", "thread_id": "thread",
                     "research_request_id": RESEARCH, "parameters": {"period": PERIOD},
                     "execution_parameter_bindings": BINDINGS},
         "extension_outputs": {"provenance": provenance, "dashboards": [],
-            "response_id": "answer", "response_version": 1,
             "text": [{"producer_id": "llm_brief", "value": "Seven observations."}],
             "dashboard_prose": "Computed observations: 7."}}
     research = {"interaction": "interactive", "request_id": RESEARCH, "operation_id": "question", "version": 3,
@@ -53,7 +61,8 @@ def records():
         "runtime": {"thread_id": "thread", "assistant_id": "epoch-ai",
                     "execution_ids_before": [], "outcome_ids_before": []},
         "current_execution_id": "ordinary", "native_execution_request_id": OPERATION,
-        "response_id": "answer", "response_version": 1}
+        "response_id": answer["response_id"], "response_version": 1}
+    seal_answer(native, answer)
     return research, native, answer
 
 
@@ -79,24 +88,25 @@ def no_graph(request):
     raise AssertionError("Prepared ordinary work must not invoke a supervisor")
 
 
-@pytest.mark.parametrize("change", [None, "source", "bindings", "answer"])
-def test_ordinary_research_read_retains_one_study_and_rejects_changed_native_pins(change):
+@pytest.mark.parametrize("change", [None, "request", "declarations", "thread"])
+def test_ordinary_research_read_retains_one_study_and_rejects_changed_platform_pins(change):
     async def scenario():
         research, native, answer = records()
-        if change == "source":
-            research["source_execution_id"] = "invented-original"
-        if change == "bindings":
-            native["request"]["execution_parameter_bindings"] = {"threshold": {"type": "Integer", "value": "8"}}
-        if change == "answer":
-            answer["primary_execution_id"] = "another-job"
+        if change == "request":
+            answer["research_request_id"] = "req_" + "e" * 32
+        if change == "declarations":
+            research["request"]["outputs"] = [{"name": "different", "type": "json", "schema": {"type": "integer"}}]
+        if change == "thread":
+            answer["thread_id"] = "another-thread"
         calls = []
         def serve(request):
             calls.append(request)
             assert request.method == "GET"
             mapping = {
                 f"/api/v1/integration/requests/{RESEARCH}": research,
-                f"/api/v1/integration/execution-requests/{OPERATION}": native,
-                "/api/v1/research/responses/answer": answer,
+                f"/api/v1/integration/answers/{answer['response_id']}/versions/1": answer,
+                "/api/v1/studies/executions/ordinary": job(),
+                "/api/v1/studies/executions/ordinary/study": snapshot(),
             }
             return httpx.Response(200, json=mapping[request.url.path])
         async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as http, httpx.AsyncClient(
@@ -144,14 +154,15 @@ def test_string_reference_reconnect_uses_retained_identity_without_reopening_the
         later = deepcopy(original)
         later_answer = deepcopy(answer)
         later_id = "req_" + "c" * 32
-        later.update(request_id=later_id, execution_id="later-execution", response_id="later-answer")
+        later.update(request_id=later_id, execution_id="later-execution")
         later["request"].pop("research_request_id")
         later["request"].update(operation_id="later", source_execution_id="ordinary",
             parameters={"period":{"start":"2025-01-01"}})
-        later["extension_outputs"]["response_id"] = "later-answer"
         later["extension_outputs"]["provenance"].update(execution_id="later-execution",source_execution_id="ordinary")
-        later_answer.update(response_id="later-answer",request_id=later_id,primary_execution_id="later-execution",
+        later_answer.pop("research_request_id")
+        later_answer.update(response_id=answer_id("later-answer"),request_id=later_id,primary_execution_id="later-execution",
             extension=deepcopy(later["extension_outputs"]["provenance"]))
+        seal_answer(later, later_answer)
         calls = []
         def serve(request):
             calls.append(request)
@@ -162,11 +173,10 @@ def test_string_reference_reconnect_uses_retained_identity_without_reopening_the
                 return httpx.Response(200,json=later)
             mapping = {
                 "/api/v1/integration/requests/by-handle/question":research,
-                f"/api/v1/integration/execution-requests/{OPERATION}":original,
-                "/api/v1/research/responses/answer":answer,
+                f"/api/v1/integration/answers/{answer['response_id']}/versions/1":answer,
                 "/api/v1/integration/execution-requests/by-handle/later":later,
                 "/api/v1/studies/executions/later-execution":job("later-execution"),
-                "/api/v1/research/responses/later-answer":later_answer,
+                "/api/v1/integration/execution-answers/later-execution":later_answer,
             }
             return httpx.Response(200,json=mapping[path])
         async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as http, httpx.AsyncClient(
@@ -183,6 +193,7 @@ def test_string_reference_reconnect_uses_retained_identity_without_reopening_the
 def test_later_period_reuses_actual_settings_and_bindings_without_a_report_or_agent(override, operation_id, source_status):
     async def scenario():
         _, native, answer = records()
+        answer.pop("research_request_id")
         answer["thread_id"] = "later-thread"
         native["request"].pop("research_request_id")
         native["request"].update(operation_id="later", source_execution_id="ordinary-source",
@@ -212,7 +223,7 @@ def test_later_period_reuses_actual_settings_and_bindings_without_a_report_or_ag
             mapping = {"/api/v1/studies/executions/ordinary-source": {**job("ordinary-source"), "status": source_status},
                 "/api/v1/studies/executions/ordinary-source/study": snapshot("ordinary-source"),
                 "/api/v1/studies/executions/ordinary": {**job(), "thread_id": "later-thread"},
-                "/api/v1/research/responses/answer": answer}
+                "/api/v1/integration/execution-answers/ordinary": answer}
             return httpx.Response(200, json=mapping[path])
         async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as http, httpx.AsyncClient(
             base_url="https://graph.invalid", transport=httpx.MockTransport(no_graph)) as graph:
@@ -232,6 +243,7 @@ def test_later_period_reuses_actual_settings_and_bindings_without_a_report_or_ag
 def test_same_operation_reconnect_uses_frozen_settings_when_the_original_is_unavailable(mismatch):
     async def scenario():
         _, native, answer = records()
+        answer.pop("research_request_id")
         native["request"].pop("research_request_id")
         native["request"].update(operation_id="later", source_execution_id="removed-source")
         native["request"]["parameters"]["execution"] = TRADING
@@ -251,7 +263,7 @@ def test_same_operation_reconnect_uses_frozen_settings_when_the_original_is_unav
                         "timestamp": "2026-10-19T00:00:00Z"})
                 assert body == native["request"]
                 return httpx.Response(200, json=native)
-            return httpx.Response(200, json=answer if "responses" in path else job())
+            return httpx.Response(200, json=answer if "execution-answers" in path else job())
         async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as http, httpx.AsyncClient(
             base_url="https://graph.invalid", transport=httpx.MockTransport(no_graph)) as graph:
             call = client(http, graph).execute_saved(SavedStudy(study_id="study",
@@ -274,17 +286,16 @@ def test_same_operation_reconnect_uses_frozen_settings_when_the_original_is_unav
 def test_ordinary_required_output_stage_controls_completion_and_optional_answer(phase, answer_pin):
     async def scenario():
         _, native, answer = records()
+        answer.pop("research_request_id")
         native["request"].pop("research_request_id")
         native["response_phase"] = phase
         if not answer_pin:
-            for value in (native, native["extension_outputs"]):
-                value.pop("response_id")
-                value.pop("response_version")
+            native["extension_outputs"].pop("response")
         def serve(request):
             assert request.method == "GET"
             if "by-handle" in request.url.path:
                 return httpx.Response(200, json=native)
-            if request.url.path.endswith("/ordinary"):
+            if request.url.path.startswith("/api/v1/studies/executions/"):
                 # Deliberately completed numerics while delivery is still active.
                 return httpx.Response(200, json=job())
             return httpx.Response(200, json=answer)

@@ -6,6 +6,7 @@ import json
 import httpx
 import pytest
 from epoch_sdk.contracts import RunRequest
+from epoch_sdk.errors import EpochError
 from epoch_sdk.research_operations import ResearchOperationsClient, ResearchRecord
 from epoch_sdk.supervisor import SupervisorClient
 from stratifyx.core.api_error import ApiError
@@ -129,7 +130,7 @@ def test_answer_reopens_only_the_requested_revision(returned_version):
                 answer = await client.get_answer(answer_id, version=1)
                 assert answer.response_id == answer_id and answer.version == 1
             else:
-                with pytest.raises(ValueError, match="different answer revision"):
+                with pytest.raises(EpochError, match="different answer revision"):
                     await client.get_answer(answer_id, version=1)
         finally:
             await client.aclose()

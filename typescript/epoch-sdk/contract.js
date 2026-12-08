@@ -95,10 +95,15 @@ const savedAnswer = response => {
 }
 export const responseToWire = response => {
   const saved = savedAnswer(response)
-  const { reuseLimitation, ...native } = saved
+  const { reuseLimitation, researchRequestId, sources, ...native } = saved
   const wire = unwrap(ResearchResponseRecord.json(native))
   // Preserve the source-owned field across an older generated client too.
   if (reuseLimitation != null) wire.reuse_limitation = reuseLimitation
+  if (researchRequestId !== undefined) wire.research_request_id = researchRequestId
+  if (sources !== undefined) wire.sources = sources.map(source => ({
+    execution_id: source.executionId, native_request_id: source.nativeRequestId,
+    output_version: source.outputVersion, output_sha256: source.outputSha256,
+  }))
   return wire
 }
 export const parametersToWire = parameters => unwrap(SdkContractRunParameters.json(parameters))
@@ -111,7 +116,7 @@ export function parseParameters(parameters) {
 }
 
 export function validateResponse(response) {
-  const wire = responseToWire(response)
+  const { sources, research_request_id: _researchRequestId, ...wire } = responseToWire(response)
   validate(responseValidator, wire)
   const { declarations, outputs } = wire.content
   invariant(new Set(declarations.map(o => o.name)).size === declarations.length &&
@@ -129,7 +134,8 @@ export function validateResponse(response) {
     if (output.type === "table") {
       invariant(canonical(normalizedDeclarations([declaration])[0].schema) === canonical(normalizedDeclarations([output])[0].schema),
         `Table ${output.name} has a different column schema.`, "OUTPUT_VALIDATION_FAILED")
-      if (output.source) invariant(output.source.execution_id === wire.primary_execution_id && !!wire.study_id &&
+      if (output.source) invariant((sources ? sources.some(source => source.execution_id === output.source.execution_id) :
+        (output.source.execution_id === wire.primary_execution_id && !!wire.study_id)) &&
         output.source.field_ids.length === output.schema.length &&
         new Set(output.source.field_ids).size === output.source.field_ids.length && output.source.field_ids.every(Boolean),
       `Table ${output.name} belongs to another execution or projection.`, "OUTPUT_VALIDATION_FAILED")

@@ -120,9 +120,7 @@ def test_later_durable_answer_wins_without_recreating_the_missing_run(during_rea
             assert isinstance(result, ResearchCompleted)
             assert result.response.response_id == service.response["response_id"]
             assert service.record == before
-            # Preserve the existing turn-end check for a recently published
-            # answer. Its missing run establishes turn end, not answer failure.
-            assert len(service.graph_calls) == int(fresh_answer)
+            assert not service.graph_calls
             assert_read_only(service)
 
     asyncio.run(scenario())

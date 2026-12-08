@@ -71,16 +71,25 @@ class ExecutionExtensionClient:
     backend: AsyncStratifyX
     research_operations: ResearchOperationsClient
 
-    async def _publish_execution_output(self, record: SdkExecutionRecord) -> ResearchAnswerRevision | None:
+    async def _read_execution_answer(self, record: SdkExecutionRecord) -> ResearchAnswerRevision | None:
         if record.extension_outputs is None or record.extension_outputs.response is None:
             return None
         revision = record.output_revision
         if revision is None or revision.execution_id != record.execution_id:
             raise ValueError("The prepared answer requires an accepted execution output revision")
-        return await self.research_operations.publish_execution_answer(AnswerExecutionReceipt(
+        receipt = AnswerExecutionReceipt(
             execution_id=revision.execution_id, native_request_id=record.request_id,
             output_version=revision.version, output_sha256=revision.sha256,
-        ))
+        )
+        answer = await self.research_operations.get_execution_answer(
+            revision.execution_id, output_version=revision.version,
+        )
+        if (receipt not in answer.sources or answer.primary_execution_id != record.execution_id
+                or answer.study_id != record.request.study_id
+                or answer.thread_id != (record.request.thread_id or record.execution_id)
+                or answer.extension != record.extension_outputs.provenance):
+            raise ValueError("Platform returned a different accepted execution output")
+        return answer
 
     async def execution_outputs(self, execution_id: str, *, revision: int | None = None) -> SdkExecutionRecord:
         """Read current accepted outputs, or pin a historical output revision.

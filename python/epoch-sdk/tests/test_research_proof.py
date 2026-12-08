@@ -16,6 +16,7 @@ from epoch_sdk import EpochError
 from epoch_sdk.contracts import DomainError
 from epoch_sdk.output_validation import TableReference, TableValue
 from epoch_sdk.research import ResearchCompleted
+from platform_research_fixture import answer_source
 from epoch_sdk.responses import ResponseTablePage
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -74,6 +75,7 @@ def completed(case):
                 "study_id": "study-one",
                 "version": 1,
                 "published_at_ms": 1,
+                "sources": [answer_source("execution-one")],
                 "content": {
                     "declarations": [item.to_wire() for item in case.request.outputs],
                     "outputs": [
@@ -420,26 +422,37 @@ def test_revision_proof_uses_native_clients_and_detects_broken_identity_or_pins(
         calls.append(request)
         assert request.headers["Authorization"] == "Bearer fixture"
         if request.method == "POST":
-            assert request.url.path == "/api/v1/research/requests/req_11111111111111111111111111111111/response"
+            assert request.url.path == "/api/v1/studies/executions/execution-one/output-edits"
             body = json.loads(request.content)
-            assert body["expected_version"] == 1
-            assert body["thread_id"] == expected_thread
-            assert body["primary_execution_id"] == saved["primary_execution_id"]
+            assert body["expected_revision"] == 1 and body["kind"] == "response_text"
+            assert [entry["name"] for entry in body["response_text"]] == ["explanation"]
             updated = copy.deepcopy(saved)
-            updated.update(version=2, published_at_ms=2, content=body["content"])
+            updated.update(version=2, published_at_ms=2)
+            updated["content"]["outputs"][-1]["value"] = body["response_text"][0]["value"]
+            updated["sources"][0].update(output_version=2, output_sha256="c" * 64)
             if fault == "new-answer":
                 updated["response_id"] = "rsp_" + "2" * 64
             versions[2] = updated
-            return httpx.Response(200, json=updated)
+            return httpx.Response(200, json={"request_id": "req_" + "4" * 32, "execution_id": "execution-one",
+                "phase": "completed", "request": body,
+                "accepted_revision": {"execution_id": "execution-one", "version": 2, "sha256": "c" * 64}})
         if request.url.path == "/api/v1/integration/requests/req_11111111111111111111111111111111":
             result = copy.deepcopy(request_record)
             if fault == "mutable-pin":
                 result["response_version"] = 2
             return httpx.Response(200, json=result)
-        assert request.url.path == "/api/v1/research/responses/" + saved["response_id"]
-        version = (
-            int(request.url.params["version"]) if "version" in request.url.params else max(versions)
-        )
+        if request.url.path == "/api/v1/studies/executions/execution-one":
+            return httpx.Response(200, json={"id": "execution-one", "definition_id": "study-one",
+                "created_at": 1, "execution_type": "research", "status": "completed"})
+        if request.url.path == "/api/v1/integration/execution-answers/execution-one":
+            assert request.url.params["output_version"] == "2"
+            return httpx.Response(200, json=versions[2])
+        answer_path = "/api/v1/integration/answers/" + saved["response_id"]
+        if request.url.path == answer_path:
+            version = max(versions)
+        else:
+            assert request.url.path.startswith(answer_path + "/versions/")
+            version = int(request.url.path.rsplit("/", 1)[-1])
         return httpx.Response(200, json=versions[version])
 
     def no_graph(request):

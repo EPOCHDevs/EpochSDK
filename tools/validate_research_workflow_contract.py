@@ -13,7 +13,7 @@ BASE = "https://epoch.invalid/contracts/"
 
 def validator():
     registry = Registry()
-    for name in ("openapi.json", "research-response.schema.json", "research-workflow.schema.json"):
+    for name in ("openapi.json", "platform-research.openapi.json", "research-workflow.schema.json"):
         document = json.loads((ROOT / "contracts" / name).read_text())
         registry = registry.with_resource(
             BASE + name, Resource.from_contents(document, default_specification=DRAFT202012),

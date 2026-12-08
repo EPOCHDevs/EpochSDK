@@ -8,14 +8,15 @@ from types import SimpleNamespace
 import pytest
 
 from epoch_sdk.research import ResearchCompleted
-from epoch_sdk.responses import SavedResearchResponse
+from epoch_sdk.responses import ResearchAnswerRevision
+from platform_research_fixture import answer_id, answer_source
 
 
 def result():
-    return ResearchCompleted(request_id='request', response=SavedResearchResponse.model_validate({
-        'response_id':'answer','request_id':'request','thread_id':'thread',
+    return ResearchCompleted(request_id='request', response=ResearchAnswerRevision.model_validate({
+        'response_id':answer_id('qualification'),'request_id':'request','thread_id':'thread',
         'version':1,'published_at_ms':1,'primary_execution_id':'execution','study_id':'study',
-        'response_plan':{'plan_id':'rpl_'+'a'*64,'version':1},
+        'reuse_limitation':'retired_response_plan','sources':[answer_source('execution')],
         'content':{
             'declarations':[{'name':'answer','type':'text','instructions':'Answer briefly.'}],
             'outputs':[{'name':'answer','type':'text','format':'plain','value':'Computed result.'}],
@@ -78,7 +79,7 @@ def unavailable_result(kind):
         ],
         'outputs':[detail,{'name':'count','type':'json','value':7}],
     }
-    return ResearchCompleted(request_id='request',response=SavedResearchResponse.model_validate(wire))
+    return ResearchCompleted(request_id='request',response=ResearchAnswerRevision.model_validate(wire))
 
 
 @pytest.mark.parametrize('kind',['timeout','usage-skipped','mixed','ordinary-null'])

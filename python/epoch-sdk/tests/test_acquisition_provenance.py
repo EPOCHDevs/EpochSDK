@@ -4,7 +4,7 @@ The first page and answer revisions come from the C++ service. End-page and
 malformed variants are explicit synthetic paging controls, not acquisitions.
 """
 
-from platform_research_fixture import supervisor_with_research
+from platform_research_fixture import answer_source, supervisor_with_research
 
 import asyncio
 import copy
@@ -24,6 +24,8 @@ from epoch_sdk.supervisor import SupervisorClient
 FIXTURES = Path(__file__).parent / "fixtures/acquisition_provenance"
 ANSWER = json.loads((FIXTURES / "response-v1.json").read_text())
 REVISION = json.loads((FIXTURES / "response-v2.json").read_text())
+for record in (ANSWER, REVISION):
+    record["sources"] = [answer_source(record["primary_execution_id"], version=record["version"])]
 PAGE = json.loads((FIXTURES / "provenance-page.json").read_text())
 CATALOGUE = json.loads((FIXTURES / "input-catalog.response.json").read_text())
 SHA = PAGE["reference"]["sha256"]
@@ -62,8 +64,9 @@ class Service:
             })
         if request.url.path.endswith("/inputs"):
             return httpx.Response(200, json=CATALOGUE)
-        assert request.url.path == f"/api/v1/research/responses/{ANSWER['response_id']}"
-        return httpx.Response(200, json=REVISION if request.url.params["version"] == "2" else ANSWER)
+        path = f"/api/v1/integration/answers/{ANSWER['response_id']}/versions/"
+        assert request.url.path in {path + "1", path + "2"}
+        return httpx.Response(200, json=REVISION if request.url.path == path + "2" else ANSWER)
 
 
 async def scenario(operation, *, client_kind="application", service=None):
