@@ -168,40 +168,27 @@ async function completed(client, record, signal) {
   invariant(record.responseId && record.responseVersion !== undefined && record.runtime,
     "The research request has no pinned saved answer.")
   const response = await client.read(record.responseId, { version: record.responseVersion, signal })
-  invariant(response.requestId === (record.nativeExecutionRequestId ?? record.requestId) &&
-    response.threadId === record.runtime.threadId && response.primaryExecutionId === record.currentExecutionId &&
+  invariant((response.researchRequestId ?? response.requestId) === record.requestId &&
+    response.threadId === record.runtime.threadId &&
     canonical(normalizedDeclarations(responseToWire(response).content.declarations)) ===
       canonical(normalizedDeclarations(requestToWire(record.request).outputs)),
   "Saved answer identity, source or declarations differ from this research request.", "OUTPUT_VALIDATION_FAILED")
   let reusableStudy
-  if (record.nativeExecutionRequestId) {
-    const native = await client.backend.sdkRequests.getSdkExecutionRequest(record.nativeExecutionRequestId, {}, opts(signal))
-    invariant(native.requestId === record.nativeExecutionRequestId && !native.error &&
-      (!native.request.researchRequestId || native.request.researchRequestId === record.requestId) &&
-      native.request.threadId === record.runtime.threadId && native.executionId === record.currentExecutionId &&
-      native.responsePhase === "outputs_recorded" && native.responseId === response.responseId &&
-      native.responseVersion === response.version && native.extensionOutputs?.responseId === response.responseId &&
-      native.extensionOutputs?.responseVersion === response.version &&
-      canonical(native.extensionOutputs?.provenance) === canonical(response.extension),
-    "The answer differs from the linked native publication.", "OUTPUT_VALIDATION_FAILED")
-    if (!native.request.inputTables && !record.sourceExecutionId && !native.request.sourceExecutionId) {
-      reusableStudy = { studyId: native.request.studyId, sourceExecutionId: native.executionId, threadId: record.runtime.threadId }
-    } else if (record.sourceExecutionId) {
-      invariant(native.request.sourceExecutionId === record.sourceExecutionId, "Saved report source differs from the research source.")
-      try {
-        const source = await client.ordinarySource({ sourceExecutionId: record.sourceExecutionId }, signal, true)
-        reusableStudy = { studyId: source.job.definitionId, sourceExecutionId: source.job.id,
-          threadId: record.runtime.threadId, reportTemplate: { requestId: native.requestId } }
-      } catch (error) {
-        // The answer remains readable if its older original no longer offers prepared replay.
-        if (statusCode(error) !== 404 && error.code !== "NOT_REUSABLE") throw error
+  const executionId = record.sourceExecutionId ?? response.primaryExecutionId
+  if (!response.reuseLimitation && executionId && response.sources.some(source => source.executionId === executionId)) {
+    try {
+      const job = await client.backend.studiesExecutions.getExecutionById(executionId, {}, opts(signal))
+      invariant(job.id === executionId, "The response source points to another execution.", "OUTPUT_VALIDATION_FAILED")
+      if (job.status === "completed" && ["research", "backtest"].includes(job.executionType) &&
+        !job.parentExecutionId && (job.visibility === undefined || job.visibility === "primary")) {
+        reusableStudy = { studyId: job.definitionId, sourceExecutionId: job.id, threadId: record.runtime.threadId,
+          ...(record.sourceExecutionId && record.nativeExecutionRequestId ?
+            { reportTemplate: { requestId: record.nativeExecutionRequestId } } : {}) }
       }
+    } catch (error) {
+      if (statusCode(error) !== 404) throw error
     }
-  } else if (!response.reuseLimitation && response.studyId && response.primaryExecutionId) {
-    reusableStudy = { studyId: response.studyId, sourceExecutionId: response.primaryExecutionId,
-      threadId: record.runtime.threadId }
   }
-  if (response.reuseLimitation) reusableStudy = undefined
   return { status: "succeeded", kind: "run", requestId: record.requestId, operationId: record.operationId,
     response, ...(reusableStudy ? { reusableStudy } : {}) }
 }
@@ -210,12 +197,14 @@ async function failResearch(client, record, error, signal) {
   try {
     record = await client.researchOperations.updateSdkRequest(record.requestId, {
       expectedVersion: record.version, error: parseResearchFailure({ error }),
+      failureGraphRunId: record.graphRunId,
     }, opts(signal))
   } catch (failure) {
     if (statusCode(failure) !== 409) throw failure
     record = await current(client, record.requestId, signal)
   }
   throwNativeError(record)
+  if (record.responseVersion !== undefined) return completed(client, record, signal)
   return active(record)
 }
 
@@ -263,21 +252,9 @@ export async function researchStatus(client, op, { signal } = {}) {
   if (record.responseVersion !== undefined) return completed(client, record, signal)
   if (record.nativeExecutionRequestId || record.graphRunId !== h.runId) return active(record)
   if (state.publication_error) return failResearch(client, record, checkpointError(state.publication_error), signal)
-  const reference = state.published_response
-  invariant(object(reference) && reference.request_id === record.requestId && reference.thread_id === h.threadId,
-    "The run ended without a saved answer for this request.", "OUTPUT_VALIDATION_FAILED")
-  const response = await client.read(reference.response_id, { version: reference.version, signal })
-  const wire = responseToWire(response)
-  for (const key of ["response_id", "request_id", "thread_id", "version", "primary_execution_id", "study_id", "extension"])
-    invariant(canonical(reference[key] ?? undefined) === canonical(wire[key] ?? undefined),
-      "Published answer reference differs from storage.", "OUTPUT_VALIDATION_FAILED")
-  try {
-    record = await client.researchOperations.updateSdkRequest(record.requestId, { expectedVersion: record.version,
-      responseId: response.responseId, responseVersion: response.version,
-      ...(response.primaryExecutionId ? { currentExecutionId: response.primaryExecutionId } : {}) }, opts(signal))
-  } catch (error) { if (statusCode(error) !== 409) throw error; record = await current(client, record.requestId, signal) }
-  if (record.responseVersion !== undefined) return completed(client, record, signal)
-  return active(record)
+  return failResearch(client, record, {
+    code: 'OUTPUT_VALIDATION_FAILED', message: 'The run ended without a committed answer.', retryable: false,
+  }, signal)
 }
 
 export async function resumeResearch(client, waiting, responses, options = {}) {

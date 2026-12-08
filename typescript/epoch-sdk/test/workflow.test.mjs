@@ -15,8 +15,9 @@ const copy = value => JSON.parse(JSON.stringify(value))
 const request = () => ({ task: "Explain a concept", context: ["Use supplied facts."], outputs: [
   { name: "answer", type: "text", format: "markdown", instructions: "Be concise." },
 ] })
-const answer = (req, threadId) => ({ response_id: "example_response", request_id: "req_11111111111111111111111111111111",
-  thread_id: threadId, version: 1, published_at_ms: 0,
+const responseId = "rsp_" + "1".repeat(64)
+const answer = (req, threadId) => ({ response_id: responseId, request_id: "req_11111111111111111111111111111111",
+  thread_id: threadId, version: 1, published_at_ms: 0, sources: [],
   content: { declarations: copy(req.outputs), outputs: [{ name: "answer", type: "text", format: "markdown", value: "Example answer." }] } })
 const question = () => ({ id: "interrupt_1", value: { type: "ask_user", tool_call_id: "tool_1", questions: [
   { question: "Which interval?", description: "Choose one.", multi_select: false,
@@ -62,12 +63,13 @@ function harness() {
       assert.ok(state.record)
       if (args.method === "PATCH") {
         assert.equal(body.expected_version, state.record.version)
-        const { expected_version, ...patch } = body
+        const { expected_version, failure_graph_run_id, ...patch } = body
+        if (patch.error) assert.equal(failure_graph_run_id, state.record.graph_run_id)
         Object.assign(state.record, patch, { version: state.record.version + 1 })
       }
       return response(state.record, args)
     }
-    if (path.startsWith("/api/v1/research/responses/")) return response(state.response, args)
+    if (path.startsWith("/api/v1/integration/answers/")) return response(state.response, args)
     if (path.startsWith("/api/v1/integration/execution-requests")) {
       assert.ok(state.execution)
       if (args.method === "POST") {
@@ -111,6 +113,7 @@ function harness() {
     state.response = answer(state.record.request, state.record.runtime.thread_id)
     state.record.response_id = state.response.response_id
     state.record.response_version = state.response.version
+    state.record.phase = "outputs_recorded"
     state.runStatus = "success"
   } }
 }
@@ -304,13 +307,13 @@ test("completion reads the pinned response and rejects mismatched output declara
   const h = harness(); await h.client.run(request(), { operationId: "run-example", wait: false }); h.finish()
   const result = await h.client.status("run-example")
   assert.equal(result.response.version, 1)
-  assert.equal(h.calls.at(-1).query.version, "1")
+  assert.equal(h.calls.at(-1).path, "/api/v1/integration/answers/" + responseId + "/versions/1")
   h.state.response.content.declarations[0].instructions = "Different instructions"
   await assert.rejects(h.client.status("run-example"), /declarations differ/)
 })
 
 test("normalized retired answers remain readable but never supply ordinary replay", async () => {
-  for (const legacy of ["normalized", "old_server", "null"]) {
+  for (const legacy of ["normalized", "current"]) {
     const h = harness()
     await h.client.run(request(), { operationId: "old-research", wait: false })
     h.finish()
@@ -318,10 +321,15 @@ test("normalized retired answers remain readable but never supply ordinary repla
     h.state.response.study_id = "old-study"
     h.state.record.current_execution_id = "old-execution"
     if (legacy === "normalized") h.state.response.reuse_limitation = "retired_response_plan"
-    else h.state.response.response_plan = legacy === "null" ? null : { plan_id: "rpl_" + "a".repeat(64), version: 1 }
+    else {
+      h.state.response.sources = [{ execution_id: "old-execution", native_request_id: "req_" + "a".repeat(32),
+        output_version: 1, output_sha256: "b".repeat(64) }]
+      h.state.job = { id: "old-execution", definition_id: "old-study", created_at: 0, status: "completed",
+        execution_type: "research", visibility: "primary" }
+    }
     const result = await h.client.status("old-research")
     assert.equal(result.status, "succeeded")
-    if (legacy === "null") assert.ok(result.reusableStudy)
+    if (legacy === "current") assert.ok(result.reusableStudy)
     else {
       assert.equal(result.reusableStudy, undefined)
       assert.equal(responseToWire(result.response).reuse_limitation, "retired_response_plan")
@@ -332,22 +340,22 @@ test("normalized retired answers remain readable but never supply ordinary repla
   }
 })
 
-test("a published checkpoint is adopted once without another graph run", async () => {
+test("an uncommitted checkpoint cannot publish or launch another graph run", async () => {
   const h = harness(); await h.client.run(request(), { operationId: "run-example", wait: false })
   h.state.response = answer(h.state.record.request, h.state.record.runtime.thread_id)
   h.state.published = { response_id: h.state.response.response_id, request_id: h.state.response.request_id,
     thread_id: h.state.response.thread_id, version: 1 }
   h.state.runStatus = "success"
-  const result = await h.client.status("run-example")
-  assert.equal(result.status, "succeeded")
-  assert.equal(h.state.record.response_version, 1)
+  await assert.rejects(h.client.status("run-example"), error => error.code === "OUTPUT_VALIDATION_FAILED")
+  assert.equal(h.state.record.response_version, undefined)
+  assert.equal(h.calls.at(-1).body.failure_graph_run_id, "run_1")
   assert.equal(h.graphCalls.filter(c => c[0] === "runs.create").length, 1)
 })
 
 test("read rejects a different response identity or revision without mutation", async () => {
   const h = harness(); h.state.response = answer(request(), "thread")
-  await assert.rejects(h.client.read("another", { version: 1 }), /another saved answer/)
-  await assert.rejects(h.client.read("example_response", { version: 2 }), /another saved answer/)
+  await assert.rejects(h.client.read("rsp_" + "2".repeat(64), { version: 1 }), /different answer revision/)
+  await assert.rejects(h.client.read(responseId, { version: 2 }), /different answer revision/)
   assert.ok(h.calls.every(c => c.method === "GET"))
 })
 

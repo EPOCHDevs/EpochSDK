@@ -4,7 +4,7 @@ HTTP is controlled. The input metadata and authored source below are synthetic
 transport controls; no numerical, provider or live client acceptance is claimed.
 """
 
-from platform_research_fixture import supervisor_with_research
+from platform_research_fixture import answer_source, supervisor_with_research
 import asyncio
 import copy
 import json
@@ -90,9 +90,9 @@ class Service:
                 "X-Arrow-Total-Rows": str(part["source"]["row_count"]),
                 "X-Arrow-Returned-Rows": "0", "X-Arrow-Row-Offset": str(body["offset"]),
             })
-        assert path == f"/api/v1/research/responses/{ANSWER['response_id']}"
-        assert request.method == "GET" and request.url.params["version"] == "1"
-        return httpx.Response(200, json=ANSWER)
+        assert path == f"/api/v1/integration/answers/{ANSWER['response_id']}/versions/1"
+        assert request.method == "GET"
+        return httpx.Response(200, json={**ANSWER, "sources": [answer_source(ANSWER["primary_execution_id"])]})
 
 
 @pytest.mark.parametrize("client_kind", ["application"])
@@ -122,7 +122,7 @@ def test_both_clients_share_native_lifecycle_and_preserve_source_and_zero_edit_p
             assert view.publication_id == PIN["publication_id"] and view.edit_version == 0
             assert view.dashboard.model_dump(mode="json", by_alias=True, exclude_unset=True) == DASHBOARD
             answer = await client.response(ANSWER["response_id"], version=1)
-            assert answer.to_wire() == ANSWER
+            assert answer.to_wire() == {**ANSWER, "sources": [answer_source(ANSWER["primary_execution_id"])]}
             assert answer.reference().extension == observed.extension_outputs.provenance
             assert len(service.calls) == 6 and not service.graph_calls
     asyncio.run(scenario())

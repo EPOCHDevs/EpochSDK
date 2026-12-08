@@ -16,6 +16,7 @@ from langgraph_sdk.client import LangGraphClient
 from mcp import Client
 from stratifyx import AsyncStratifyX
 from test_execution_extensions import ANSWER, PIN, RECORD
+from test_ordinary_native_completion import seal_answer
 
 from epoch_sdk.errors import EpochError
 from epoch_sdk.research import EpochClient
@@ -24,6 +25,7 @@ from epoch_sdk.supervisor import ChosenExecution, SupervisorClient
 
 def replay(*, answer=True):
     child = copy.deepcopy(RECORD)
+    child["execution_status"] = "Completed"
     child["request"]["source_execution_id"] = "new-original"
     child["request"]["thread_id"] = ANSWER["thread_id"]
     child["extension_outputs"]["provenance"]["source_execution_id"] = "new-original"
@@ -46,13 +48,14 @@ def replay(*, answer=True):
         "response_phase": "outputs_recorded",
         "report_request_id": child["request_id"],
         "report_request": copy.deepcopy(child["request"]),
-        "response_id": child["response_id"],
-        "response_version": child["response_version"],
     }
-    if not answer:
-        for record in (parent, child, child["extension_outputs"]):
-            record.pop("response_id", None)
-            record.pop("response_version", None)
+    for record in (child, child["extension_outputs"]):
+        record.pop("response_id", None)
+        record.pop("response_version", None)
+    if answer:
+        seal_answer(child, response)
+    else:
+        child["extension_outputs"].pop("response", None)
     return parent, child, response
 
 
@@ -89,8 +92,8 @@ class ReplayService:
                     "status": "completed",
                 },
             )
-        assert path == f"/api/v1/research/responses/{self.response['response_id']}"
-        assert request.url.params["version"] == "1"
+        assert path == f"/api/v1/integration/execution-answers/{self.child['execution_id']}"
+        assert request.url.params["output_version"] == "1"
         return httpx.Response(200, json=self.response)
 
 
@@ -128,9 +131,9 @@ def test_reconnect_preserves_separate_source_report_and_optional_answer_pins(ans
 @pytest.mark.parametrize(
     "change",
     [
-        "child-pin",
-        "parent-pin",
-        "extension-only-pin",
+        "digest",
+        "wrong-primary",
+        "missing-seal",
         "version",
         "same-job",
         "source",
@@ -138,19 +141,21 @@ def test_reconnect_preserves_separate_source_report_and_optional_answer_pins(ans
         "base",
         "bindings",
         "recursive",
+        "cancelled",
     ],
 )
 def test_report_read_rejects_corrupt_native_pins_including_dashboard_only(change):
     async def scenario():
-        parent, child, response = replay(answer=change not in {"child-pin", "parent-pin", "extension-only-pin"})
-        if change == "child-pin":
-            child["response_id"] = ANSWER["response_id"]
-        if change == "parent-pin":
-            parent["response_id"] = ANSWER["response_id"]
-        if change == "extension-only-pin":
-            child["extension_outputs"].update(response_id=ANSWER["response_id"], response_version=1)
+        parent, child, response = replay(answer=change in {"digest", "wrong-primary", "missing-seal", "version"})
+        if change == "digest":
+            response["sources"][0]["output_sha256"] = "f" * 64
+        if change == "wrong-primary":
+            response["primary_execution_id"] = "unrelated-execution"
+            response["extension"]["execution_id"] = "unrelated-execution"
+        if change == "missing-seal":
+            child.pop("output_revision")
         if change == "version":
-            child["extension_outputs"]["response_version"] = 2
+            response["sources"][0]["output_version"] = 2
         if change == "same-job":
             child["execution_id"] = parent["execution_id"]
             child["extension_outputs"]["provenance"]["execution_id"] = parent["execution_id"]
@@ -173,6 +178,8 @@ def test_report_read_rejects_corrupt_native_pins_including_dashboard_only(change
         if change == "recursive":
             child["request"]["report_template"] = {"request_id": "recursive"}
             parent["report_request"] = copy.deepcopy(child["request"])
+        if change == "cancelled":
+            child["output_cancelled"] = True
         service = ReplayService(parent, child, response)
         async with (
             httpx.AsyncClient(transport=httpx.MockTransport(service.backend)) as http,
@@ -188,7 +195,7 @@ def test_report_read_rejects_corrupt_native_pins_including_dashboard_only(change
                     ),
                 )
             )
-            with pytest.raises(EpochError, match="report|Report"):
+            with pytest.raises(EpochError):
                 await client.execution_operation("source-with-report")
             assert (
                 all(request.method == "GET" for request in service.calls)

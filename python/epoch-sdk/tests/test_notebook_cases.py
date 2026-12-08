@@ -12,6 +12,7 @@ from stratifyx import SdkContractRunRequest
 
 from epoch_sdk import RunRequest
 from epoch_sdk.research import ResearchCompleted
+from platform_research_fixture import answer_id, answer_source
 
 NOTEBOOKS = Path(__file__).resolve().parents[3] / "examples/notebooks"
 sys.path.insert(0, str(NOTEBOOKS))
@@ -65,13 +66,14 @@ def completed_for(key, tables, *, json_values=None, response_id="fixture-source"
         {
             "request_id": "fixture-request",
             "response": {
-                "response_id": response_id,
+                "response_id": answer_id(response_id),
                 "request_id": "fixture-request",
                 "thread_id": "fixture-thread",
                 "primary_execution_id": "fixture-execution",
                 "study_id": "fixture-study",
                 "version": 1,
                 "published_at_ms": 1,
+                "sources": [answer_source("fixture-execution")],
                 "content": {"declarations": request.to_wire()["outputs"], "outputs": outputs},
             },
         }
@@ -148,7 +150,7 @@ def test_output_variant_requires_the_completed_source_and_exact_identity():
     source = completed_for("msft_fundamentals", fundamentals())
     request = load_case("msft_fundamentals_plain.json", source=source)
     assert "execution_id=fixture-execution" in request.context[-1]
-    assert "source_response_id=fixture-source" in request.context[-1]
+    assert f"source_response_id={answer_id('fixture-source')}" in request.context[-1]
     assert "source_execution_id" not in request.to_wire()
     source.response.content.declarations[0].description = "Different source contract"
     with pytest.raises(ValueError, match="declared outputs of the source case"):

@@ -68,10 +68,8 @@ export class EpochClient {
     invariant(typeof responseId === "string" && responseId.trim() === responseId && responseId.length,
       "Provide an exact nonblank response ID.", "VALIDATION_ERROR")
     invariant(version === undefined || (Number.isSafeInteger(version) && version >= 1), "Version must be a positive safe integer.", "VALIDATION_ERROR")
-    const response = await this.backend.researchResponses.getResearchResponse(responseId,
-      version === undefined ? {} : { version }, { maxRetries: 0, abortSignal: signal })
-    invariant(response.responseId === responseId && (version === undefined || response.version === version),
-      "Backend returned another saved answer or revision.", "OUTPUT_VALIDATION_FAILED")
+    const response = await this.researchOperations.getAnswer(responseId, version,
+      { maxRetries: 0, abortSignal: signal })
     return validateResponse(response)
   }
 

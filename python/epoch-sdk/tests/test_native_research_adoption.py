@@ -1,6 +1,6 @@
 """Generated-client transport controls; native/provider acceptance is separate."""
 
-from platform_research_fixture import supervisor_with_research
+from platform_research_fixture import answer_source, supervisor_with_research
 
 import asyncio
 import copy
@@ -12,10 +12,11 @@ import pytest
 from langgraph_sdk.client import LangGraphClient
 from stratifyx import AsyncStratifyX
 from test_execution_extensions import ANSWER, RECORD
+from test_ordinary_native_completion import seal_answer
 
 from epoch_sdk.contracts import RunRequest
 from epoch_sdk.errors import EpochError
-from epoch_sdk.research import EpochClient, ResearchCompleted, ResearchError
+from epoch_sdk.research import EpochClient, ResearchAccepted, ResearchCompleted, ResearchError
 from epoch_sdk.supervisor import InProgress, PublishedAnswer, SupervisorClient, WorkflowHandle
 
 RESEARCH_ID = "req_" + "b" * 32
@@ -26,6 +27,8 @@ def records():
     answer = copy.deepcopy(ANSWER)
     # Synthetic research transport envelope around the existing captured output.
     native["request"]["thread_id"] = answer["thread_id"]
+    answer["research_request_id"] = RESEARCH_ID
+    seal_answer(native, answer)
     requested = copy.deepcopy(answer["content"]["declarations"])
     for part in requested:
         if part["type"] == "table":
@@ -84,10 +87,10 @@ def test_research_reconnect_uses_only_backend_pins_and_never_the_latest_graph_tu
             assert request.headers["Authorization"] == "Bearer fixture"
             if request.url.path == f"/api/v1/integration/requests/{RESEARCH_ID}":
                 return httpx.Response(200, json=research)
-            if request.url.path == f"/api/v1/integration/execution-requests/{native['request_id']}":
-                return httpx.Response(200, json=native)
-            assert request.url.path == f"/api/v1/research/responses/{answer['response_id']}"
-            assert request.url.params["version"] == "1"
+            if request.url.path == f"/api/v1/studies/executions/{native['execution_id']}":
+                return httpx.Response(404, json={"error": "DataNotFound", "message": "No standalone reusable study",
+                                                "timestamp": "2026-10-23T00:00:00Z"})
+            assert request.url.path == f"/api/v1/integration/answers/{answer['response_id']}/versions/1"
             return httpx.Response(200, json=answer)
 
         def graph(request):
@@ -117,8 +120,8 @@ def test_research_reconnect_uses_only_backend_pins_and_never_the_latest_graph_tu
             else:
                 result = await client.research_status(RESEARCH_ID)
                 if phase == "pending":
-                    assert isinstance(result, InProgress)
-                    assert result.handle.request_id == RESEARCH_ID
+                    assert isinstance(result, ResearchAccepted)
+                    assert result.request_id == RESEARCH_ID
                     assert len(calls) == 1
                 else:
                     assert isinstance(result, ResearchCompleted)
@@ -134,38 +137,30 @@ def test_research_reconnect_uses_only_backend_pins_and_never_the_latest_graph_tu
 
 
 @pytest.mark.parametrize(
-    "change", ["answer-id", "version", "provenance", "thread", "missing-outputs", "native-pin", "additional-source"]
+    "change", ["answer-id", "version", "thread", "request", "declarations", "missing-source"]
 )
-def test_adoption_does_not_relax_exact_native_answer_validation(change):
+def test_adoption_does_not_relax_exact_platform_answer_validation(change):
     async def scenario():
         research, native, answer = records()
         if change == "answer-id":
-            answer["request_id"] = RESEARCH_ID
+            answer["response_id"] = "rsp_" + "a" * 64
         if change == "version":
             answer["version"] = 2
-        if change == "provenance":
-            answer["extension"]["config_sha256"] = "f" * 64
         if change == "thread":
-            native["request"]["thread_id"] = "another-thread"
-        if change == "missing-outputs":
-            native.pop("extension_outputs")
-        if change == "native-pin":
-            native["response_version"] = 2
-        if change == "additional-source":
-            sources = [{"alias": "candidate", "source_execution_id": "candidate-source", "tables": ["orders"]}]
-            native["request"]["additional_sources"] = sources
-            forged = [
-                {**sources[0], "source_execution_id": "another-source"}
-            ]
-            native["extension_outputs"]["provenance"]["additional_sources"] = forged
-            answer["extension"]["additional_sources"] = forged
+            answer["thread_id"] = "another-thread"
+        if change == "request":
+            answer["research_request_id"] = "req_" + "e" * 32
+        if change == "declarations":
+            research["request"]["outputs"] = [{"name": "different", "type": "text", "instructions": "Different"}]
+        if change == "missing-source":
+            answer["sources"] = []
 
         def backend(request):
             assert request.method == "GET"
-            if "/research/responses/" in request.url.path:
+            if "/integration/answers/" in request.url.path:
                 return httpx.Response(200, json=answer)
             return httpx.Response(
-                200, json=native if "/execution-requests/" in request.url.path else research
+                200, json=research
             )
 
         async with (
@@ -206,7 +201,7 @@ def test_supervisor_terminal_selection_accepts_the_linked_original_request_ident
         def backend(request):
             assert request.method == "GET"
             return httpx.Response(
-                200, json=answer if "/responses/" in request.url.path else research
+                200, json=answer if "/integration/answers/" in request.url.path else research
             )
 
         async with (
@@ -302,8 +297,8 @@ def test_concurrent_native_link_after_runtime_cas_conflict_never_starts_a_graph(
             result = await EpochClient(supervisor).research(
                 RunRequest.model_validate(research["request"]), operation_id="saved-order-review"
             )
-            assert isinstance(result, InProgress)
-            assert result.handle.request_id == RESEARCH_ID
+            assert isinstance(result, ResearchAccepted)
+            assert result.request_id == RESEARCH_ID
             assert len(patches) == 1
             start.assert_not_called()
 
@@ -316,6 +311,7 @@ def test_first_study_report_retains_original_replay_and_survives_missing_optiona
         research, native, answer = records()
         research["source_execution_id"] = native["request"]["source_execution_id"]
         original_id = research["source_execution_id"]
+        answer["sources"].append(answer_source(original_id))
         calls = []
         def backend(request):
             calls.append(request)
@@ -325,7 +321,7 @@ def test_first_study_report_retains_original_replay_and_survives_missing_optiona
                 return httpx.Response(200, json=research)
             if path == f"/api/v1/integration/execution-requests/{native['request_id']}":
                 return httpx.Response(200, json=native)
-            if path == f"/api/v1/research/responses/{answer['response_id']}":
+            if path == f"/api/v1/integration/answers/{answer['response_id']}/versions/1":
                 return httpx.Response(200, json=answer)
             kind = "snapshot" if path.endswith("/study") else "job"
             assert path in {f"/api/v1/studies/executions/{original_id}", f"/api/v1/studies/executions/{original_id}/study"}

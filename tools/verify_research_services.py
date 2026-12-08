@@ -38,6 +38,7 @@ from epoch_sdk.research import (
     ResearchResult,
 )
 from epoch_sdk.responses import (
+    ResearchAnswerRevision,
     ResearchResponseContent,
     ResponseReference,
     ResponseTablePage,
@@ -54,6 +55,7 @@ from pydantic import (
     model_validator,
 )
 from stratifyx._release import SDK_RELEASE
+from stratifyx.types import CreateExecutionOutputEdit
 
 
 class Case(BaseModel):
@@ -647,7 +649,7 @@ async def fresh_read(
         finally:
             await fresh.aclose()
         async with mcp_client(graph_url, backend_url, token) as client:
-            saved = SavedResearchResponse.model_validate(
+            saved = ResearchAnswerRevision.model_validate(
                 await mcp_call(
                     client,
                     "epoch_read",
@@ -706,13 +708,26 @@ def verify_revision(
         )
 
 
-class PublishArguments(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    request_id: str
-    thread_id: str
-    content: ResearchResponseContent
-    expected_version: int
-    primary_execution_id: str | None = None
+async def revise_pinned_text(
+    client: EpochClient, before: ResearchAnswerRevision, content: ResearchResponseContent
+) -> ResearchAnswerRevision:
+    execution = before.primary_execution_id
+    source = next((source for source in before.sources if source.execution_id == execution), None)
+    if execution is None or source is None:
+        raise AssertionError("The pinned answer has no editable Native producer")
+    body = CreateExecutionOutputEdit.model_validate({
+        "operation_id": f"proof-text-{before.response_id}-{before.version}",
+        "expected_revision": source.output_version,
+        "kind": "response_text",
+        "response_text": [{"name": part.name, "value": part.value} for part in content.outputs
+                          if isinstance(part, TextValue)],
+    })
+    edit = await client.edit_outputs(execution, body)
+    if edit.phase.value != "completed" or edit.accepted_revision is None:
+        raise AssertionError("The pinned answer edit did not commit")
+    return await client.research_operations.get_execution_answer(
+        execution, output_version=edit.accepted_revision.version,
+    )
 
 
 async def revise_and_verify(
@@ -732,13 +747,7 @@ async def revise_and_verify(
             latest = await client.supervisor.response(before.response_id)
             if latest != before:
                 raise AssertionError("The answer changed before the registered edit")
-            after = await client.supervisor.publish_response(
-                before.request_id,
-                content,
-                thread_id=before.thread_id,
-                primary_execution_id=before.primary_execution_id,
-                expected_version=before.version,
-            )
+            after = await revise_pinned_text(client, before, content)
             receipt.revised_response = after.reference()
             verify_revision(before, after, content)
             latest = await client.supervisor.response(before.response_id)
@@ -749,7 +758,7 @@ async def revise_and_verify(
             await client.aclose()
     else:
         async with mcp_client(graph_url, backend_url, token) as client:
-            latest = SavedResearchResponse.model_validate(
+            latest = ResearchAnswerRevision.model_validate(
                 await mcp_call(
                     client,
                     "epoch_read",
@@ -761,25 +770,19 @@ async def revise_and_verify(
             # Publication is an owning SDK/service operation, not an MCP tool.
             owner = connect(graph_url, backend_url, token)
             try:
-                after = await owner.supervisor.publish_response(
-                    before.request_id,
-                    content,
-                    thread_id=before.thread_id,
-                    primary_execution_id=before.primary_execution_id,
-                    expected_version=before.version,
-                )
+                after = await revise_pinned_text(owner, before, content)
             finally:
                 await owner.aclose()
             receipt.revised_response = after.reference()
             verify_revision(before, after, content)
-            latest = SavedResearchResponse.model_validate(
+            latest = ResearchAnswerRevision.model_validate(
                 await mcp_call(
                     client,
                     "epoch_read",
                     {"response_id": before.response_id},
                 )
             )
-            original = SavedResearchResponse.model_validate(
+            original = ResearchAnswerRevision.model_validate(
                 await mcp_call(
                     client,
                     "epoch_read",

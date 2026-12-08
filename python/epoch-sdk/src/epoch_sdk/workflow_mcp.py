@@ -315,7 +315,7 @@ def create_server(client: SupervisorClient | EpochClient) -> MCPServer:
         review draft descriptor's content_sha256 as expected_sha256. Read that
         resource to inspect all values, including JSON requires_download. Resource
         reads recheck native ownership and digest. Nothing is saved by reading.
-        Reads call Backend only and never start a study or model call.
+        Answer reads use Platform and retained table reads use Backend. Neither starts a study or model call.
         """
         try:
             if (response_id is None) == (draft_ref is None):

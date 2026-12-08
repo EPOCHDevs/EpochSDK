@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from platform_research_fixture import answer_id, answer_source
 from test_supervisor import job
 
 from epoch_sdk import date_range
@@ -60,13 +61,14 @@ def completed(review, *, source=None):
                 "thread_id": "thread-one",
             },
             "response": {
-                "response_id": "rsp-variant" if source else "rsp-base",
+                "response_id": answer_id("variant" if source else "base"),
                 "request_id": request_id,
                 "thread_id": "thread-one",
                 "study_id": "study-one",
                 "primary_execution_id": "exec-one",
                 "version": 1,
                 "published_at_ms": 1,
+                "sources": [answer_source("exec-one")],
                 "content": {
                     "declarations": [output.to_wire() for output in review.request.outputs],
                     "outputs": outputs,
@@ -109,7 +111,7 @@ def test_followup_resolves_exact_source_and_preserves_original_answer():
     assert asyncio.run(demos.run(client, review, interface="headless")) == answer
     submitted = client.run.await_args.args[0]
     assert submitted.task == review.request.task and submitted.outputs == review.request.outputs
-    for identity in ("study-one", "exec-one", "rsp-base", "thread-one"):
+    for identity in ("study-one", "exec-one", source.response.response_id, "thread-one"):
         assert identity in submitted.context[-1]
     assert client.run.await_args.kwargs == {
         "operation_id": review.operation_id,
@@ -191,7 +193,7 @@ def test_read_retrieves_all_rows_and_does_not_repeat_the_narrative(capsys):
     )
     assert len(answer.tables["msft_fundamentals"]) == 3
     assert answer.text["analyst_memo"] == "Synthetic test brief."
-    assert calls == [(("rsp-base", "msft_fundamentals"), {"version": 1, "page_size": 2})]
+    assert calls == [((result.response.response_id, "msft_fundamentals"), {"version": 1, "page_size": 2})]
     assert "Synthetic test brief" not in repr(answer)
     assert capsys.readouterr().out == ""
 

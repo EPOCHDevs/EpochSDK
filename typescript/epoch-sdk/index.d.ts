@@ -1,5 +1,5 @@
 export { ResearchOperationsClient, ResearchOperationsHTTPError } from './research-operations.js'
-import type { ResearchOperationsClient } from './research-operations.js'
+import type { AnswerExecutionReceipt, ResearchOperationsClient } from './research-operations.js'
 export type * from './discovery-types.js'
 export { CatalogueClient, CatalogueHTTPError } from './discovery.js'
 export { IdentityClient, IdentityHTTPError, parseAssetInformation, parseAssetLogos, parseCountryCatalog } from './identity.js'
@@ -19,7 +19,9 @@ export type RunRequest = Pick<RunSchema.Raw, "task" | "outputs" | "parameters"> 
 export type OutputDefinition = RunRequest["outputs"][number]
 export type RunParameters = ParametersSchema.Raw
 export interface ExecutionRequest { reference: SavedStudy; parameters: RunParameters }
-export type SavedResponse = ResearchResponseRecord
+export type SavedResponse = ResearchResponseRecord & {
+  sources?: AnswerExecutionReceipt[]; researchRequestId?: string
+}
 export interface SavedStudy {
   studyId: string
   sourceExecutionId: string

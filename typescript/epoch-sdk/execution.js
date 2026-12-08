@@ -1,5 +1,5 @@
 import { ExecutionOptions } from "@epoch/stratifyx/serialization/types/ExecutionOptions.js"
-import { canonical, EpochError, invariant, operationId, parseParameters, statusCode, throwNativeError } from "./contract.js"
+import { canonical, EpochError, invariant, operationId, parseParameters, statusCode, throwNativeError, validateResponse } from "./contract.js"
 
 const opts = signal => ({ maxRetries: 0, abortSignal: signal })
 
@@ -81,7 +81,7 @@ export async function startExecution(client, reference, options) {
   return executionStatus(client, op, options)
 }
 
-function checkPublication(record, response) {
+async function publication(client, record, signal) {
   const output = record.extensionOutputs
   const provenance = output?.provenance
   invariant(!record.error && record.executionStatus === "Completed" && record.responsePhase === "outputs_recorded" && provenance,
@@ -90,14 +90,19 @@ function checkPublication(record, response) {
     provenance.sourceExecutionId === (record.request.sourceExecutionId ?? "") &&
     canonical(provenance.additionalSources ?? []) === canonical(record.request.additionalSources ?? []) &&
     Object.entries(record.request.executionParameterBindings ?? {}).every(([key, value]) =>
-      canonical(provenance.executionParameterBindings?.[key]) === canonical(value)) &&
-    output.responseId === record.responseId && output.responseVersion === record.responseVersion,
+      canonical(provenance.executionParameterBindings?.[key]) === canonical(value)),
   "The publication differs from the accepted execution.", "OUTPUT_VALIDATION_FAILED")
-  if (response) invariant(response.requestId === record.requestId && response.primaryExecutionId === record.executionId &&
+  if (!output.response) return undefined
+  const revision = record.outputRevision
+  invariant(revision?.executionId === record.executionId, "The execution has no accepted output revision.", "OUTPUT_VALIDATION_FAILED")
+  const response = await client.researchOperations.getExecutionAnswer(record.executionId, revision.version, opts(signal))
+  invariant(response.primaryExecutionId === record.executionId &&
+    response.sources.some(source => source.executionId === record.executionId && source.nativeRequestId === record.requestId &&
+      source.outputVersion === revision.version && source.outputSha256 === revision.sha256) &&
     response.studyId === record.request.studyId && response.threadId === (record.request.threadId ?? record.executionId) &&
-    response.responseId === record.responseId && response.version === record.responseVersion &&
     canonical(response.extension) === canonical(provenance),
   "The saved answer differs from the native publication.", "OUTPUT_VALIDATION_FAILED")
+  return validateResponse(response)
 }
 
 export async function executionStatus(client, op, { signal } = {}) {
@@ -120,19 +125,18 @@ export async function executionStatus(client, op, { signal } = {}) {
     record.responsePhase !== "outputs_recorded")) return { ...pending, execution: job }
   let response
   let report
-  if (record.responseId !== undefined) {
-    invariant(record.responseVersion !== undefined, "The execution answer has no pinned revision.")
-    response = await client.read(record.responseId, { version: record.responseVersion, signal })
-  }
   if (record.request.reportTemplate) {
     invariant(record.reportRequestId && record.reportRequest, "The replay has no admitted report.")
     report = await client.backend.sdkRequests.getSdkExecutionRequest(record.reportRequestId, {}, opts(signal))
     invariant(report.requestId === record.reportRequestId && canonical(report.request) === canonical(record.reportRequest) &&
       report.request.sourceExecutionId === record.executionId && report.requestId !== record.requestId &&
-      report.responseId === record.responseId && report.responseVersion === record.responseVersion,
+      report.executionId !== record.executionId,
     "The replay report differs from its captured source.", "OUTPUT_VALIDATION_FAILED")
-    checkPublication(report, response)
-  } else if (record.responsePhase) checkPublication(record, response)
+  }
+  if (report || record.responsePhase) {
+    try { response = await publication(client, report ?? record, signal) }
+    catch (error) { if (statusCode(error) === 404) return { ...pending, execution: job }; throw error }
+  }
   return { status: "execution_selected", kind: "execute", operationId: op, requestId: record.requestId,
     execution: job, response, ...(report ? { report } : {}), reusableStudy: {
       studyId: record.request.studyId, sourceExecutionId: record.executionId,

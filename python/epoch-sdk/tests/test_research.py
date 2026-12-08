@@ -14,7 +14,7 @@ from mcp import Client
 from stratifyx import AsyncStratifyX
 from test_supervisor import INTERRUPT, RUN, job
 
-from epoch_sdk import RunRequest
+from epoch_sdk import EpochError, RunRequest
 from epoch_sdk.research import EpochClient, ResearchCompleted, ResearchError
 from epoch_sdk.supervisor import Answer, Answers, NeedsInput, SupervisorClient
 from epoch_sdk.workflow_mcp import create_server
@@ -87,7 +87,7 @@ def test_historical_answer_remains_readable_without_reintroducing_a_plan_option(
                 assert result.reusable_study is None
                 assert result.response.reference().reuse_limitation=="retired_response_plan"
                 from stratifyx import DatePeriodConfig
-                with pytest.raises(ValueError,match="no completed prepared study"):
+                with pytest.raises(EpochError,match="no completed prepared study"):
                     await sdk.execute_saved(REQUEST_ID,period=DatePeriodConfig(start="2025-01-01"))
 
     asyncio.run(scenario())
@@ -169,6 +169,10 @@ async def clients(
             return httpx.Response(
                 200, json=job("new", status="failed" if terminal_failure else "completed")
             )
+        if path == "/api/v1/studies/executions/new/study":
+            return httpx.Response(200, json={"execution_id": "new", "definition_id": "study-one", "captured_at": 1,
+                "study": {"name": "Retained source", "description": "Transport fixture", "source": "fixture()",
+                          "data": {"assets": []}, "authoring_origin": "agent"}})
         raise AssertionError(f"Unexpected native call: {request.method} {path}")
 
     run_state = None

@@ -142,7 +142,7 @@
           "type": "string"
         },
         "response": {
-          "$ref": "research-response.schema.json"
+          "$ref": "platform-research.openapi.json#/components/schemas/ResearchAnswerRevision"
         },
         "reusable_study": {
           "$ref": "#/$defs/SavedStudy"
