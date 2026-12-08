@@ -14,10 +14,15 @@ from urllib.parse import quote, urlsplit
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from stratifyx.core.api_error import ApiError
+from stratifyx.types import AcquisitionProvenancePage
 
 from .contracts import Contract, ErrorResponse, NonBlank, RunRequest
 from .credentials import BearerAuth, Token
 from .saved_outputs import SavedOutputManifest
+from .responses import (
+    AnswerExecutionReceipt, ResearchAnswerRevision as ResearchAnswerRevision,
+    _checked_provenance_page, _provenance_paging,
+)
 
 
 class ResearchPhase(StrEnum):
@@ -43,11 +48,24 @@ class ResearchLaunch(Contract):
     thread_id: NonBlank | None = None
 
 
+class ExecutionAttachment(Contract):
+    execution_id: NonBlank
+
+
+class ExecutionDashboard(ExecutionAttachment):
+    study_id: NonBlank
+
+
+class AttachedExecution(ExecutionDashboard):
+    generation_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
 class ResearchRecord(Contract):
     request_id: Annotated[str, Field(pattern=r"^req_[0-9a-f]{32}$")]
     version: Annotated[int, Field(ge=0)]
     created_at_ms: int
     updated_at_ms: int
+    settled_at_ms: Annotated[int, Field(ge=0)] | None = None
     phase: ResearchPhase
     interaction: Interaction
     request: RunRequest
@@ -62,6 +80,8 @@ class ResearchRecord(Contract):
     response_version: int | None = None
     output_manifest: SavedOutputManifest | None = None
     error: ErrorResponse | None = None
+    execution_attachments: list[AttachedExecution] | None = None
+    dashboards: list[ExecutionDashboard] | None = None
 
     @field_validator("phase", mode="before")
     @classmethod
@@ -77,6 +97,7 @@ class CreateResearch(Contract):
     request: RunRequest
     operation_id: str | None = None
     launch: ResearchLaunch | None = None
+    execution_attachments: list[ExecutionAttachment] | None = None
 
 
 class UpdateResearch(Contract):
@@ -85,11 +106,9 @@ class UpdateResearch(Contract):
     phase: Literal["active", "needs_input"] | None = None
     graph_run_id: str | None = None
     prior_graph_run_id: str | None = None
+    failure_graph_run_id: str | None = None
     current_execution_id: str | None = None
     native_execution_request_id: str | None = None
-    response_id: str | None = None
-    response_version: int | None = None
-    output_manifest: SavedOutputManifest | None = None
     error: ErrorResponse | None = None
 
 
@@ -157,11 +176,23 @@ class ResearchOperationsClient:
         body: CreateResearch | UpdateResearch | None,
         options: OperationRequestOptions | None,
     ) -> ResearchRecord:
+        data = await self._request_bytes(method, "/requests" + path, body, options, limit=512 * 1024)
+        return ResearchRecord.model_validate_json(data)
+
+    async def _request_bytes(
+        self,
+        method: str,
+        path: str,
+        body: CreateResearch | UpdateResearch | AnswerExecutionReceipt | None,
+        options: OperationRequestOptions | None,
+        *,
+        limit: int,
+    ) -> bytearray:
         if options and options.get("max_retries", 0) != 0:
             raise ValueError("Research operation writes are never automatically retried")
         async with self._http.stream(
             method,
-            self._origin + "/api/v1/integration/requests" + path,
+            self._origin + "/api/v1/integration" + path,
             content=json.dumps(body.to_wire(), allow_nan=False) if body else None,
             headers={"Content-Type": "application/json"},
             auth=self._auth,
@@ -170,8 +201,8 @@ class ResearchOperationsClient:
         ) as response:
             data = bytearray()
             async for part in response.aiter_bytes():
-                if len(data) + len(part) > 512 * 1024:
-                    raise ValueError("Research operation response exceeds 512 KiB")
+                if len(data) + len(part) > limit:
+                    raise ValueError("Research response exceeds its byte limit")
                 data.extend(part)
             if response.status_code != 200:
                 try:
@@ -181,7 +212,7 @@ class ResearchOperationsClient:
                 raise ResearchOperationsHTTPError(
                     status_code=response.status_code, headers=dict(response.headers), body=problem
                 )
-            return ResearchRecord.model_validate_json(data)
+            return data
 
     @staticmethod
     def _segment(value: str) -> str:
@@ -189,12 +220,68 @@ class ResearchOperationsClient:
             raise ValueError("Invalid research identity")
         return quote(value, safe="")
 
+    async def get_answer(self, response_id: str, *, version: int | None = None) -> ResearchAnswerRevision:
+        if version is not None and (type(version) is not int or not 1 <= version <= 9_007_199_254_740_991):
+            raise ValueError("Provide an exact positive answer revision")
+        path = f"/answers/{self._segment(response_id)}"
+        if version is not None:
+            path += f"/versions/{version}"
+        data = await self._request_bytes(
+            "GET", path, None, None,
+            limit=4 * 1024 * 1024 + 512 * 1024,
+        )
+        answer = ResearchAnswerRevision.model_validate_json(data)
+        if answer.response_id != response_id or (version is not None and answer.version != version):
+            raise ValueError("Platform returned a different answer revision")
+        return answer
+
+    async def get_answer_provenance(
+        self, response_id: str, *, version: int | None = None, offset: int = 0, page_size: int = 50,
+    ) -> AcquisitionProvenancePage:
+        _provenance_paging(offset, page_size)
+        if version is not None and (type(version) is not int or not 1 <= version <= 9_007_199_254_740_991):
+            raise ValueError("Provide an exact positive answer revision")
+        query = f"offset={offset}&page_size={page_size}" + (f"&version={version}" if version is not None else "")
+        path = f"/answers/{self._segment(response_id)}/acquisition-provenance?{query}"
+        data = await self._request_bytes("GET", path, None, None, limit=4 * 1024 * 1024)
+        page = AcquisitionProvenancePage.model_validate_json(data)
+        return _checked_provenance_page(page, offset, page_size)
+
+    async def get_execution_answer(
+        self, execution_id: str, *, output_version: int | None = None
+    ) -> ResearchAnswerRevision:
+        path = f"/execution-answers/{self._segment(execution_id)}"
+        if output_version is not None:
+            if type(output_version) is not int or not 1 <= output_version <= 9_007_199_254_740_991:
+                raise ValueError("Provide an exact positive execution output revision")
+            path += f"?output_version={output_version}"
+        data = await self._request_bytes("GET", path, None, None, limit=4 * 1024 * 1024 + 512 * 1024)
+        answer = ResearchAnswerRevision.model_validate_json(data)
+        if not any(receipt.execution_id == execution_id
+                   and (output_version is None or receipt.output_version == output_version)
+                   for receipt in answer.sources):
+            raise ValueError("Platform returned a different accepted execution output")
+        return answer
+
+    async def publish_execution_answer(self, receipt: AnswerExecutionReceipt) -> ResearchAnswerRevision | None:
+        data = await self._request_bytes(
+            "POST", f"/execution-answers/{self._segment(receipt.execution_id)}", receipt, None,
+            limit=4 * 1024 * 1024 + 512 * 1024,
+        )
+        if json.loads(data) is None:
+            return None
+        answer = ResearchAnswerRevision.model_validate_json(data)
+        if receipt not in answer.sources:
+            raise ValueError("Platform returned a different accepted execution output")
+        return answer
+
     async def create_sdk_request(
         self,
         *,
         request: RunRequest,
         operation_id: str | None = None,
         launch: ResearchLaunch | None = None,
+        execution_attachments: list[ExecutionAttachment] | None = None,
         request_options: OperationRequestOptions | None = None,
     ) -> ResearchRecord:
         body = CreateResearch.model_validate(
@@ -202,6 +289,8 @@ class ResearchOperationsClient:
                 "request": request.to_wire(),
                 **({"operation_id": operation_id} if operation_id is not None else {}),
                 **({"launch": launch.to_wire()} if launch is not None else {}),
+                **({"execution_attachments": [item.to_wire() for item in execution_attachments]}
+                   if execution_attachments else {}),
             }
         )
         return await self._request("POST", "", body, request_options)
@@ -227,11 +316,9 @@ class ResearchOperationsClient:
         phase: Literal["active", "needs_input"] | ResearchPhase | None = None,
         graph_run_id: str | None = None,
         prior_graph_run_id: str | None = None,
+        failure_graph_run_id: str | None = None,
         current_execution_id: str | None = None,
         native_execution_request_id: str | None = None,
-        response_id: str | None = None,
-        response_version: int | None = None,
-        output_manifest: SavedOutputManifest | None = None,
         error: ErrorResponse | None = None,
         request_options: OperationRequestOptions | None = None,
     ) -> ResearchRecord:
@@ -244,11 +331,9 @@ class ResearchOperationsClient:
                     "phase": str(phase) if phase is not None else None,
                     "graph_run_id": graph_run_id,
                     "prior_graph_run_id": prior_graph_run_id,
+                    "failure_graph_run_id": failure_graph_run_id,
                     "current_execution_id": current_execution_id,
                     "native_execution_request_id": native_execution_request_id,
-                    "response_id": response_id,
-                    "response_version": response_version,
-                    "output_manifest": output_manifest.to_wire() if output_manifest else None,
                     "error": error.to_wire() if error else None,
                 }.items()
                 if value is not None

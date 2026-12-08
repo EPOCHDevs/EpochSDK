@@ -55,7 +55,8 @@ from .contracts import Question as ClarificationQuestion
 from .errors import EpochError, usage_limit_message
 from .native_parameters import NativePeriod
 from .research_log import LogTarget, ResearchLog, research_log
-from .responses import ResponseTablePage, SavedResearchResponse
+from .research_operations import ExecutionAttachment
+from .responses import ResearchAnswerRevision, ResponseTablePage
 
 DEFAULT_API_URL = "https://api.epoch.trade"
 RETRYABLE = frozenset({429, 502, 503, 504})
@@ -150,6 +151,7 @@ class Links(_Reply):
         "API cannot describe are answered.",
     )
     response: str | None = None
+    dashboards: list[str] | None = None
 
 
 class SavedStudy(BaseModel):
@@ -253,6 +255,7 @@ class ResearchApi(_Resource):
         *,
         context: Sequence[str] = (),
         outputs: Sequence[OutputRequest | Mapping[str, Any]] = (),
+        execution_attachments: Sequence[ExecutionAttachment] = (),
         thread_id: str | None = None,
         conversation_key: str | None = None,
         idempotency_key: str | None = None,
@@ -271,6 +274,8 @@ class ResearchApi(_Resource):
                 }
             ).to_wire()
         body: dict[str, Any] = {"request": request}
+        if execution_attachments:
+            body["execution_attachments"] = [source.to_wire() for source in execution_attachments]
         if thread_id is not None and conversation_key is not None:
             raise ValueError("Pass thread_id or conversation_key, not both")
         if thread_id is not None:
@@ -525,12 +530,12 @@ class OutputsApi(_Resource):
 
 
 class ResponsesApi(_Resource):
-    def get(self, response_id: str, *, version: int | None = None) -> SavedResearchResponse:
+    def get(self, response_id: str, *, version: int | None = None) -> ResearchAnswerRevision:
         """A saved answer; the latest version unless you pin one."""
         reply = self._client.request(
             "GET", f"/v1/responses/{_path(response_id)}", params={"version": version}
         )
-        return SavedResearchResponse.model_validate(reply)
+        return ResearchAnswerRevision.model_validate(reply)
 
     def table(
         self,

@@ -1665,7 +1665,7 @@
     "type": "object"
   },
   "source_sha256": {
-    "openapi.json": "2454402fad512d632e2d5619203cef7eb501907d741b26252165d20d2edbecf8",
+    "openapi.json": "3c3abe20f3a48e5fe81ae33cdc468fd85e8bbbf7755e74d58b42fd63b23191fd",
     "research-response.schema.json": "66b23cac5a6c7fb2c39436a67fbee130885da6b4bbdfe4078567eca2b5573431"
   }
 }

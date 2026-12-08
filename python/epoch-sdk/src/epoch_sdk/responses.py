@@ -143,9 +143,37 @@ class SavedResearchResponse(ResponseReference):
             {
                 key: value
                 for key, value in self.to_wire().items()
-                if key not in {"published_at_ms", "content"}
+                if key not in {"published_at_ms", "content", "sources", "research_request_id"}
             }
         )
+
+
+class AnswerExecutionReceipt(Contract):
+    execution_id: NonBlank
+    native_request_id: Annotated[str, Field(pattern=r"^req_[0-9a-f]{32}$")]
+    output_version: Annotated[int, Field(ge=1)]
+    output_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class ResearchAnswerRevision(SavedResearchResponse):
+    """An immutable response committed by the research publisher."""
+
+    response_id: Annotated[str, Field(pattern=r"^rsp_[0-9a-f]{64}$")]
+    request_id: NonBlank
+    thread_id: NonBlank
+    version: Annotated[int, Field(ge=1)]
+    published_at_ms: Annotated[int, Field(ge=0)]
+    content: ResearchResponseContent
+    sources: list[AnswerExecutionReceipt]
+    research_request_id: NonBlank | None = None
+
+    @model_validator(mode="after")
+    def table_sources(self) -> Self:
+        execution_ids = {source.execution_id for source in self.sources}
+        if any(isinstance(part, TableValue) and part.source is not None
+               and part.source.execution_id not in execution_ids for part in self.content.outputs):
+            raise ValueError("Every response table must reference a sealed execution")
+        return self
 
 
 def _provenance_paging(offset: int, page_size: int) -> None:
@@ -165,22 +193,6 @@ def _checked_provenance_page(
         or page.next_offset != (end if end < total else None)):
         raise ValueError("Backend acquisition paging differs from the returned records")
     return page
-
-
-async def read_response_acquisition_provenance(
-    backend: AsyncStratifyX, response_id: str, *, version: int | None = None,
-    offset: int = 0, page_size: int = 50,
-) -> AcquisitionProvenancePage:
-    """Read the answer's frozen receipt attachment, without its original jobs."""
-    _provenance_paging(offset, page_size)
-    try:
-        page = await backend.research_responses.get_research_response_acquisition_provenance(
-            response_id, version=version, offset=offset, page_size=page_size,
-            request_options={"max_retries": 0},
-        )
-    except ApiError as error:
-        raise _native_error(error, None) from error
-    return _checked_provenance_page(page, offset, page_size)
 
 
 async def read_execution_acquisition_provenance(
@@ -498,117 +510,3 @@ def _native_error(error: ApiError, execution_id: str | None) -> EpochError:
         ),
         execution_id=execution_id,
     )
-
-
-async def publish_response(
-    backend: AsyncStratifyX,
-    request_id: str,
-    content: ResearchResponseContent,
-    *,
-    thread_id: str,
-    primary_execution_id: str | None = None,
-    expected_version: int = 0,
-) -> SavedResearchResponse:
-    """Publish one query's answer; different queries may reuse one execution.
-
-    Zero creates this query's answer. An edit names its original query/thread
-    and expected revision. Existing completed requests retain their pinned read.
-    """
-    from stratifyx import SdkContractResearchResponseContent
-
-    if (
-        not request_id.strip()
-        or not thread_id.strip()
-        or type(expected_version) is not int
-        or expected_version < 0
-    ):
-        raise ValueError("Provide query/thread identities and a nonnegative response version")
-    checked = ResearchResponseContent.model_validate(content.to_wire())
-    if len(json.dumps(checked.to_wire(), ensure_ascii=False).encode()) > 4 * 1024 * 1024:
-        raise EpochError(
-            DomainError(
-                code="FETCH_LIMIT_EXCEEDED",
-                message="The saved response exceeds 4 MiB.",
-                retryable=False,
-            ),
-            execution_id=primary_execution_id,
-        )
-    try:
-        native_content = SdkContractResearchResponseContent.model_validate(checked.to_wire())
-        if primary_execution_id is None:
-            native = await backend.research_responses.save_research_response(
-                request_id,
-                thread_id=thread_id,
-                expected_version=expected_version,
-                content=native_content,
-                request_options={"max_retries": 0},
-            )
-        else:
-            native = await backend.research_responses.save_research_response(
-                request_id,
-                thread_id=thread_id,
-                primary_execution_id=primary_execution_id,
-                expected_version=expected_version,
-                content=native_content,
-                request_options={"max_retries": 0},
-            )
-    except ApiError as error:
-        raise _native_error(error, primary_execution_id) from error
-    result = SavedResearchResponse.model_validate(
-        native.model_dump(mode="json", by_alias=True, exclude_unset=True)
-    )
-    if (
-        result.request_id != request_id
-        or result.thread_id != thread_id
-        or result.primary_execution_id != primary_execution_id
-        or result.version != expected_version + 1
-        or result.content != checked
-    ):
-        raise EpochError(
-            DomainError(
-                code="INVALID_STATE",
-                message="The published answer differs from its query, source or accepted values.",
-                retryable=False,
-            ),
-            execution_id=primary_execution_id,
-        )
-    return result
-
-
-async def read_response(
-    backend: AsyncStratifyX,
-    response_id: str,
-    *,
-    version: int | None = None,
-) -> SavedResearchResponse:
-    """Read a saved answer by answer identity, optionally pinning its revision."""
-    if not response_id.strip() or (
-        version is not None and (type(version) is not int or version < 1)
-    ):
-        raise ValueError("Provide an answer identity and a positive response version")
-    try:
-        if version is None:
-            native = await backend.research_responses.get_research_response(
-                response_id,
-                request_options={"max_retries": 0},
-            )
-        else:
-            native = await backend.research_responses.get_research_response(
-                response_id,
-                version=version,
-                request_options={"max_retries": 0},
-            )
-    except ApiError as error:
-        raise _native_error(error, None) from error
-    result = SavedResearchResponse.model_validate(
-        native.model_dump(mode="json", by_alias=True, exclude_unset=True)
-    )
-    if result.response_id != response_id or (version is not None and result.version != version):
-        raise EpochError(
-            DomainError(
-                code="INVALID_STATE",
-                message="The response API returned another answer or revision.",
-                retryable=False,
-            )
-        )
-    return result

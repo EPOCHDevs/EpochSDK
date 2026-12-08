@@ -643,7 +643,7 @@
             "Platform GET /api/v1/integration/requests/{requestId} (getSdkRequest)",
             "Backend GET /api/v1/integration/execution-requests/{requestId} (getSdkExecutionRequest)",
             "Backend GET /api/v1/studies/executions/{executionId} and /study (the completed run and its study)",
-            "Backend GET /api/v1/research/responses/{responseId} (getResearchResponse)",
+            "Platform GET /api/v1/integration/answers/{answerId}/versions/{version} (getResearchAnswerRevision)",
             "EpochAI LangGraph threads.get_state for pending interrupts"
           ],
           "sdk": "EpochClient.research_status(request_id)",
@@ -1344,7 +1344,7 @@
         "x-epoch-reuses": {
           "native": [
             "Platform GET /api/v1/integration/requests/{requestId} (getSdkRequest)",
-            "Backend GET /api/v1/research/responses/{responseId} (getResearchResponse)",
+            "Platform GET /api/v1/integration/answers/{answerId}/versions/{version} (getResearchAnswerRevision)",
             "Backend GET /api/v1/integration/execution-requests/by-handle/{operationId} (getSdkExecutionRequestByHandle)",
             "Backend GET /api/v1/studies/executions/{executionId}/study",
             "Backend POST /api/v1/integration/execution-requests (createSdkExecutionRequest)",
@@ -1586,7 +1586,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SavedResearchResponse"
+                  "$ref": "#/components/schemas/ResearchAnswerRevision"
                 }
               }
             }
@@ -1647,7 +1647,7 @@
         ],
         "x-epoch-reuses": {
           "native": [
-            "Backend GET /api/v1/research/responses/{responseId} (getResearchResponse)"
+            "Platform GET /api/v1/integration/answers/{answerId}/versions/{version} (getResearchAnswerRevision)"
           ],
           "sdk": "EpochClient.response(response_id, version=...)"
         }
@@ -1822,6 +1822,758 @@
             "Backend POST /api/v1/studies/executions/{executionId}/response-tables (readResearchResponseTable)"
           ],
           "sdk": "EpochClient.response_table(response_id, name, version=..., offset=..., page_size=...)"
+        }
+      }
+    },
+    "/v1/space/search": {
+      "post": {
+        "tags": [
+          "Space"
+        ],
+        "summary": "Search Space",
+        "description": "Find items in the caller's Space by name, metadata, or already-readable document text.",
+        "operationId": "searchSpace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceSearchRequest"
+              },
+              "examples": {
+                "files": {
+                  "value": {
+                    "query": "forecast",
+                    "kind": "documents",
+                    "match": "names"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked credential.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential lacks the required scope, or an enforced weekly allowance was reached (USAGE_LIMIT_REACHED, retryable false, meter and resets_at).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this user.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state, or reuses an Idempotency-Key with different input.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this credential; see Retry-After.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependent service is unavailable; see Retry-After.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "epoch": []
+          }
+        ],
+        "x-epoch-scopes": [
+          "read"
+        ],
+        "x-epoch-reuses": {
+          "native": [
+            "EpochAI search_space"
+          ]
+        }
+      }
+    },
+    "/v1/discovery/datasets/search": {
+      "post": {
+        "tags": [
+          "Datasets"
+        ],
+        "summary": "Search datasets",
+        "description": "Find catalogue sources and saved datasets. Results include a search session and candidate references.",
+        "operationId": "searchDatasets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscoveryInput"
+              },
+              "examples": {
+                "candidates": {
+                  "value": {
+                    "requests": [
+                      {
+                        "id": "rates",
+                        "query": "US ten-year Treasury yield",
+                        "mode": "discover"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked credential.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential lacks the required scope, or an enforced weekly allowance was reached (USAGE_LIMIT_REACHED, retryable false, meter and resets_at).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this user.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state, or reuses an Idempotency-Key with different input.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this credential; see Retry-After.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependent service is unavailable; see Retry-After.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "epoch": []
+          }
+        ],
+        "x-epoch-scopes": [
+          "read"
+        ],
+        "x-epoch-reuses": {
+          "native": [
+            "Platform POST /api/v1/discovery/datasets/search"
+          ],
+          "sdk": "CatalogueClient.search_dataset(...)"
+        }
+      }
+    },
+    "/v1/discovery/selections": {
+      "post": {
+        "tags": [
+          "Datasets"
+        ],
+        "summary": "Select dataset sources",
+        "description": "Retain an exact set of sources from the caller's search session.",
+        "operationId": "selectSources",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectSourcesRequest"
+              },
+              "examples": {
+                "selection": {
+                  "value": {
+                    "session_id": "search-example",
+                    "candidate_ids": [
+                      "candidate-example"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectedInputs"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked credential.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential lacks the required scope, or an enforced weekly allowance was reached (USAGE_LIMIT_REACHED, retryable false, meter and resets_at).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this user.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state, or reuses an Idempotency-Key with different input.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this credential; see Retry-After.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependent service is unavailable; see Retry-After.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "epoch": []
+          }
+        ],
+        "x-epoch-scopes": [
+          "read"
+        ],
+        "x-epoch-reuses": {
+          "native": [
+            "Platform POST /api/v1/discovery/selections"
+          ],
+          "sdk": "CatalogueClient.select(...)"
+        }
+      }
+    },
+    "/v1/files/uploads": {
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Begin a file upload",
+        "description": "Get a direct upload session for a Space file with the given checksum.",
+        "operationId": "beginFileUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeginUploadRequest"
+              },
+              "examples": {
+                "csv": {
+                  "value": {
+                    "name": "returns.csv",
+                    "media_type": "text/csv",
+                    "size_bytes": 128,
+                    "content_sha256": "9f2b6c1d4e8a7b3c5d9e1f0a2b4c6d8e0f1a3b5c7d9e2f4a6b8c0d1e3f5a7b9c"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserFileUploadSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked credential.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential lacks the required scope, or an enforced weekly allowance was reached (USAGE_LIMIT_REACHED, retryable false, meter and resets_at).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state, or reuses an Idempotency-Key with different input.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body exceeds a limit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this credential; see Retry-After.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependent service is unavailable; see Retry-After.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "epoch": []
+          }
+        ],
+        "x-epoch-scopes": [
+          "files:write"
+        ],
+        "x-epoch-reuses": {
+          "native": [
+            "Platform POST /api/v1/files/uploads"
+          ]
+        }
+      }
+    },
+    "/v1/files/uploads/part-link": {
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Get a file part upload link",
+        "description": "Get a signed PUT link and headers for one checksum-verified upload part.",
+        "operationId": "getFileUploadPartLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadPartRequest"
+              },
+              "examples": {
+                "first": {
+                  "value": {
+                    "file_ref": "file_3c9d",
+                    "upload_id": "upload-example",
+                    "part_index": 0,
+                    "content_sha256": "9f2b6c1d4e8a7b3c5d9e1f0a2b4c6d8e0f1a3b5c7d9e2f4a6b8c0d1e3f5a7b9c"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileTransferLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked credential.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential lacks the required scope, or an enforced weekly allowance was reached (USAGE_LIMIT_REACHED, retryable false, meter and resets_at).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this user.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state, or reuses an Idempotency-Key with different input.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this credential; see Retry-After.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependent service is unavailable; see Retry-After.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "epoch": []
+          }
+        ],
+        "x-epoch-scopes": [
+          "files:write"
+        ],
+        "x-epoch-reuses": {
+          "native": [
+            "Platform POST /api/v1/files/{ref}/parts"
+          ]
+        }
+      }
+    },
+    "/v1/files/uploads/complete": {
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Complete a file upload",
+        "description": "Verify all parts and retain the uploaded bytes as an owned file.",
+        "operationId": "completeFileUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteUploadRequest"
+              },
+              "examples": {
+                "completed": {
+                  "value": {
+                    "file_ref": "file_3c9d",
+                    "upload_id": "upload-example"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserFileDescriptor"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or revoked credential.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential lacks the required scope, or an enforced weekly allowance was reached (USAGE_LIMIT_REACHED, retryable false, meter and resets_at).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this user.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state, or reuses an Idempotency-Key with different input.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this credential; see Retry-After.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependent service is unavailable; see Retry-After.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "epoch": []
+          }
+        ],
+        "x-epoch-scopes": [
+          "files:write"
+        ],
+        "x-epoch-reuses": {
+          "native": [
+            "Platform POST /api/v1/files/{ref}/complete"
+          ]
         }
       }
     },
@@ -3136,6 +3888,105 @@
   },
   "components": {
     "schemas": {
+      "Accepted": {
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "missing_years": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Years"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Accepted"
+      },
+      "Accepted2": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "missing_years": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Years"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "start",
+          "end"
+        ],
+        "title": "Accepted2"
+      },
       "AccessRequirement": {
         "properties": {
           "source": {
@@ -3243,6 +4094,40 @@
         ],
         "title": "Answer"
       },
+      "AnswerExecutionReceipt": {
+        "properties": {
+          "execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Execution Id"
+          },
+          "native_request_id": {
+            "type": "string",
+            "pattern": "^req_[0-9a-f]{32}$",
+            "title": "Native Request Id"
+          },
+          "output_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Output Version"
+          },
+          "output_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Output Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "execution_id",
+          "native_request_id",
+          "output_version",
+          "output_sha256"
+        ],
+        "title": "AnswerExecutionReceipt"
+      },
       "Answers": {
         "properties": {
           "answers": {
@@ -3316,6 +4201,96 @@
         "title": "AskUserQuestion",
         "description": "The supervisor's AskUser interrupt without its internal tool_call_id."
       },
+      "AssetAttributes": {
+        "properties": {
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "base_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Currency"
+          },
+          "quote_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Currency"
+          },
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "ipo_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ipo Date"
+          },
+          "delisted_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delisted Date"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "industry",
+          "active",
+          "ipo_date",
+          "delisted_date"
+        ],
+        "title": "AssetAttributes"
+      },
       "AssetClass": {
         "type": "string",
         "enum": [
@@ -3325,6 +4300,625 @@
           "Futures"
         ],
         "title": "AssetClass"
+      },
+      "AssetDetails": {
+        "properties": {
+          "min_tick": {
+            "type": "string",
+            "title": "Min Tick"
+          },
+          "multiplier": {
+            "type": "string",
+            "title": "Multiplier"
+          },
+          "expiry_months": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Months"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
+          "cik": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cik"
+          },
+          "description_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description Source"
+          },
+          "eod_history_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eod History Start"
+          },
+          "minute_history_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minute History Start"
+          },
+          "ipo_shares": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ipo Shares"
+          },
+          "ipo_market_cap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ipo Market Cap"
+          },
+          "ipo_price_range": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ipo Price Range"
+          },
+          "ipo_price_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ipo Price Min"
+          },
+          "ipo_price_max": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ipo Price Max"
+          },
+          "ipo_market_cap_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ipo Market Cap Usd"
+          },
+          "ipo_market_cap_at_listing_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ipo Market Cap At Listing Usd"
+          },
+          "name_aliases": {
+            "items": {
+              "$ref": "#/components/schemas/NameAliase"
+            },
+            "type": "array",
+            "title": "Name Aliases"
+          },
+          "symbol_changes": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolChange"
+            },
+            "type": "array",
+            "title": "Symbol Changes"
+          },
+          "currency_pair": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CurrencyPairItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency Pair"
+          },
+          "source_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "min_tick",
+          "multiplier",
+          "expiry_months",
+          "logo_url",
+          "cik",
+          "description_source",
+          "eod_history_start",
+          "minute_history_start",
+          "ipo_shares",
+          "ipo_market_cap",
+          "ipo_price_range",
+          "ipo_price_min",
+          "ipo_price_max",
+          "ipo_market_cap_usd",
+          "ipo_market_cap_at_listing_usd",
+          "name_aliases",
+          "symbol_changes",
+          "currency_pair"
+        ],
+        "title": "AssetDetails"
+      },
+      "BeginUploadRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "media_type": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Media Type"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Size Bytes"
+          },
+          "content_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "media_type",
+          "size_bytes",
+          "content_sha256"
+        ],
+        "title": "BeginUploadRequest"
+      },
+      "CandidateDetails": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "identifiers": {
+            "items": {
+              "$ref": "#/components/schemas/Identifier"
+            },
+            "type": "array",
+            "title": "Identifiers"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SourceKind"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          },
+          "asset_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Class"
+          },
+          "exchange": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "detail": {
+            "type": "string",
+            "const": "full",
+            "title": "Detail"
+          },
+          "definition": {
+            "type": "string",
+            "title": "Definition"
+          },
+          "geography": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Geography"
+          },
+          "asset_attributes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetAttributes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/History"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "measurement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Measurement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revisions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Revisions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_observation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Observation"
+          },
+          "publishers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publishers"
+          },
+          "relationships": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Relationships"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lifecycle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Lifecycle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "frequency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequency"
+          },
+          "adjustment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjustment"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification"
+          },
+          "support": {
+            "$ref": "#/components/schemas/Support"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/Delivery"
+          },
+          "entitlement": {
+            "$ref": "#/components/schemas/Entitlement"
+          },
+          "qualifications": {
+            "items": {
+              "$ref": "#/components/schemas/Qualification"
+            },
+            "type": "array",
+            "title": "Qualifications"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "source_id",
+          "identifiers",
+          "name",
+          "provider",
+          "kind",
+          "product",
+          "coverage",
+          "detail",
+          "definition",
+          "geography",
+          "unit",
+          "frequency",
+          "adjustment",
+          "publisher",
+          "classification",
+          "support",
+          "delivery",
+          "entitlement",
+          "qualifications"
+        ],
+        "title": "CandidateDetails"
+      },
+      "CandidateSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "identifiers": {
+            "items": {
+              "$ref": "#/components/schemas/Identifier"
+            },
+            "type": "array",
+            "title": "Identifiers"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SourceKind"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          },
+          "asset_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Class"
+          },
+          "exchange": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage1"
+          },
+          "detail": {
+            "type": "string",
+            "const": "compact",
+            "title": "Detail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "source_id",
+          "identifiers",
+          "name",
+          "provider",
+          "kind",
+          "product",
+          "coverage",
+          "detail"
+        ],
+        "title": "CandidateSummary"
       },
       "Cell": {
         "anyOf": [
@@ -3344,6 +4938,14 @@
             "type": "null"
           }
         ]
+      },
+      "Code": {
+        "type": "string",
+        "enum": [
+          "filter_conflict",
+          "metadata_unknown"
+        ],
+        "title": "Code"
       },
       "Column": {
         "properties": {
@@ -3401,6 +5003,37 @@
           "Tiered"
         ],
         "title": "CommissionType"
+      },
+      "CompleteUploadRequest": {
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "File Ref"
+          },
+          "upload_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Upload Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "file_ref",
+          "upload_id"
+        ],
+        "title": "CompleteUploadRequest"
+      },
+      "Completeness": {
+        "type": "string",
+        "enum": [
+          "complete",
+          "candidate_set"
+        ],
+        "title": "Completeness"
       },
       "CountryCurrency": {
         "type": "string",
@@ -3559,6 +5192,117 @@
           "ZMW"
         ],
         "title": "CountryCurrency"
+      },
+      "Coverage": {
+        "properties": {
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Vendor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "accepted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Accepted"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "vendor",
+          "accepted"
+        ],
+        "title": "Coverage"
+      },
+      "Coverage1": {
+        "properties": {
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Vendor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "accepted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Accepted"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "vendor",
+          "accepted"
+        ],
+        "title": "Coverage1"
+      },
+      "Coverage2": {
+        "properties": {
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Extent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "accepted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Accepted2"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "vendor",
+          "accepted"
+        ],
+        "title": "Coverage2"
+      },
+      "CurrencyPairItem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "kind"
+        ],
+        "title": "CurrencyPairItem"
       },
       "DataFoundation": {
         "type": "string",
@@ -5902,6 +7646,291 @@
         "type": "object",
         "title": "DatePeriodConfig"
       },
+      "Delivery": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/Mode1"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "environment"
+        ],
+        "title": "Delivery"
+      },
+      "Delivery1": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/Mode1"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "environment",
+          "revision"
+        ],
+        "title": "Delivery1"
+      },
+      "DiscoveryInput": {
+        "properties": {
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/DiscoveryQuery"
+            },
+            "type": "array",
+            "title": "Requests"
+          },
+          "saved_query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Query"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requests"
+        ],
+        "title": "DiscoveryInput"
+      },
+      "DiscoveryPopulation1": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "assets",
+            "title": "Kind"
+          },
+          "asset_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Asset Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "asset_ids"
+        ],
+        "title": "DiscoveryPopulation1"
+      },
+      "DiscoveryPopulation2": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "universe",
+            "title": "Kind"
+          },
+          "universe_ref": {
+            "type": "string",
+            "pattern": "^universe:[a-f0-9]{64}$",
+            "title": "Universe Ref"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "universe_ref"
+        ],
+        "title": "DiscoveryPopulation2"
+      },
+      "DiscoveryQuery": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "retrieval_query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Query",
+            "description": "Concise lexical/vendor recall terms; query remains the complete relevance intent."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "filters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchFilters"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "semantic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semantic"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "population": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscoveryPopulation1"
+              },
+              {
+                "$ref": "#/components/schemas/DiscoveryPopulation2"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Population",
+            "description": "Requested population only; does not certify product coverage for its members."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "query",
+          "mode"
+        ],
+        "title": "DiscoveryQuery"
+      },
+      "DiscoveryResult": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "const": "epoch-search-v4",
+            "title": "Format"
+          },
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "needs": {
+            "items": {
+              "$ref": "#/components/schemas/NeedResult"
+            },
+            "type": "array",
+            "title": "Needs"
+          },
+          "candidates": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CandidateDetails"
+                },
+                {
+                  "$ref": "#/components/schemas/CandidateSummary"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "saved": {
+            "items": {
+              "$ref": "#/components/schemas/SavedCandidate"
+            },
+            "type": "array",
+            "title": "Saved"
+          },
+          "omitted": {
+            "type": "integer",
+            "title": "Omitted"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "format",
+          "session_id",
+          "needs",
+          "candidates",
+          "saved",
+          "omitted"
+        ],
+        "title": "DiscoveryResult"
+      },
       "DraftDataset": {
         "properties": {
           "created_at": {
@@ -5937,6 +7966,34 @@
         ],
         "title": "DraftDataset"
       },
+      "Entitlement": {
+        "type": "string",
+        "enum": [
+          "allowed",
+          "denied",
+          "unchecked"
+        ],
+        "title": "Entitlement"
+      },
+      "Error": {
+        "properties": {
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "Error"
+      },
       "ErrorCode": {
         "type": "string",
         "enum": [
@@ -5960,6 +8017,25 @@
           "TEMPORARILY_UNAVAILABLE",
           "UPSTREAM_TIMEOUT"
         ]
+      },
+      "EvidenceItem": {
+        "properties": {
+          "uri": {
+            "type": "string",
+            "title": "Uri"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "uri",
+          "sha256"
+        ],
+        "title": "EvidenceItem"
       },
       "Execution": {
         "properties": {
@@ -6119,6 +8195,22 @@
         ],
         "title": "ExecutionAnswer",
         "description": "The run's declared answer, or a prepared report's. It stops when the run stops."
+      },
+      "ExecutionAttachment": {
+        "properties": {
+          "execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Execution Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "execution_id"
+        ],
+        "title": "ExecutionAttachment"
       },
       "ExecutionCommentaryPin": {
         "properties": {
@@ -6652,6 +8744,99 @@
         ],
         "title": "ExecutionReportReference"
       },
+      "Extent": {
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Extent"
+      },
+      "FieldModel": {
+        "type": "string",
+        "enum": [
+          "countries",
+          "exchanges",
+          "kinds"
+        ],
+        "title": "FieldModel"
+      },
+      "FileTransferLink": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "method": {
+            "$ref": "#/components/schemas/FileTransferLinkMethod"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Headers"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "Expires At"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "url",
+          "method",
+          "headers",
+          "size_bytes",
+          "expires_at"
+        ],
+        "title": "FileTransferLink"
+      },
+      "FileTransferLinkMethod": {
+        "type": "string",
+        "enum": [
+          "PUT"
+        ],
+        "title": "FileTransferLinkMethod"
+      },
+      "Format": {
+        "type": "string",
+        "enum": [
+          "table",
+          "json"
+        ],
+        "title": "Format"
+      },
       "FuturesTickRule": {
         "properties": {
           "asset_id": {
@@ -6801,6 +8986,32 @@
         "title": "GeneratedTextFailure",
         "description": "A terminal model producer failure; native computation remains available."
       },
+      "GeographyItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "code"
+        ],
+        "title": "GeographyItem"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -6820,6 +9031,82 @@
           "version"
         ],
         "title": "Health"
+      },
+      "History": {
+        "properties": {
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "high_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High On"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "low_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low On"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "high",
+          "high_on",
+          "low",
+          "low_on"
+        ],
+        "title": "History"
+      },
+      "Identifier": {
+        "properties": {
+          "scheme": {
+            "type": "string",
+            "title": "Scheme"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scheme",
+          "value"
+        ],
+        "title": "Identifier"
       },
       "IoDataType": {
         "type": "string",
@@ -6841,6 +9128,49 @@
           "Date"
         ],
         "title": "IoDataType"
+      },
+      "Json": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Json"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Json"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Json"
       },
       "JsonOutputRequest": {
         "properties": {
@@ -7016,6 +9346,43 @@
         ],
         "title": "Jwks"
       },
+      "Kind": {
+        "type": "string",
+        "enum": [
+          "fiat",
+          "crypto"
+        ],
+        "title": "Kind"
+      },
+      "Lifecycle": {
+        "properties": {
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Lifecycle"
+      },
       "Links": {
         "properties": {
           "self": {
@@ -7067,6 +9434,20 @@
               }
             ],
             "title": "Response"
+          },
+          "dashboards": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dashboards"
           }
         },
         "additionalProperties": false,
@@ -7075,6 +9456,277 @@
           "self"
         ],
         "title": "Links"
+      },
+      "LoaderBinding": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "registry_version": {
+            "type": "string",
+            "title": "Registry Version"
+          },
+          "arguments": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Json"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Arguments"
+          },
+          "asset_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Ids",
+            "description": "Native per-study sources take their assets from the study input, never an invented constructor argument."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_id",
+          "category",
+          "registry_version",
+          "arguments"
+        ],
+        "title": "LoaderBinding",
+        "description": "Native argument keys are owned by the versioned loader contract, not by discovery."
+      },
+      "Macrobond": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "data_type": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Type"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "exchange": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange"
+          },
+          "frequency": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequency"
+          },
+          "klass": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Klass"
+          },
+          "include_discontinued": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Include Discontinued"
+          },
+          "must_have_revisions": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Must Have Revisions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Macrobond"
+      },
+      "Measurement": {
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "maturity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maturity"
+          },
+          "inflation_adjustment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inflation Adjustment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Measurement"
+      },
+      "Mode": {
+        "type": "string",
+        "enum": [
+          "discover",
+          "exact",
+          "browse"
+        ],
+        "title": "Mode"
+      },
+      "Mode1": {
+        "type": "string",
+        "enum": [
+          "native",
+          "published",
+          "unavailable",
+          "unknown"
+        ],
+        "title": "Mode1"
+      },
+      "NameAliase": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "source"
+        ],
+        "title": "NameAliase"
       },
       "NamedExecutionInputSelection": {
         "properties": {
@@ -7143,6 +9795,113 @@
         ],
         "title": "NativeUIMessage",
         "description": "Source envelope: langgraph.graph.ui.UIMessage.\n\nComponent names/props and metadata extensions are deliberately service-owned\nextension points, as in Portal's UIMessage registry. They remain JSON here;\nSDK session events themselves have closed, validated outer shapes."
+      },
+      "NeedResult": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "population": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscoveryPopulation1"
+              },
+              {
+                "$ref": "#/components/schemas/DiscoveryPopulation2"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Population"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "low_relevance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "scope_issues": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScopeIssue"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Issues",
+            "description": "Source facts outside a requested filter; never matching/selectable candidates."
+          },
+          "candidates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "completeness": {
+            "$ref": "#/components/schemas/Completeness"
+          },
+          "failures": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SearchRequestFailure"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failures"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Error"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "candidates",
+          "next_cursor",
+          "completeness"
+        ],
+        "title": "NeedResult"
       },
       "OperationStatus": {
         "type": "string",
@@ -7315,6 +10074,75 @@
             "text": "#/components/schemas/TextValue"
           }
         }
+      },
+      "PrivateSource": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "format": {
+            "$ref": "#/components/schemas/Format"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "schema": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Json"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "format",
+          "revision",
+          "source_ref",
+          "schema",
+          "columns",
+          "updated_at"
+        ],
+        "title": "PrivateSource"
       },
       "Problem": {
         "properties": {
@@ -7583,6 +10411,36 @@
         "title": "ProtectedResourceMetadata",
         "description": "OAuth 2.0 protected resource metadata (RFC 9728): where callers sign in for this API."
       },
+      "Provider": {
+        "type": "string",
+        "enum": [
+          "TradingEconomics",
+          "Macrobond",
+          "FMP",
+          "Barchart",
+          "EpochCatalog"
+        ],
+        "title": "Provider"
+      },
+      "Qualification": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "Qualification"
+      },
       "QuestionOption": {
         "properties": {
           "label": {
@@ -7613,6 +10471,55 @@
           "label"
         ],
         "title": "QuestionOption"
+      },
+      "Relationships": {
+        "properties": {
+          "release_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Ids"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
+          },
+          "replaced_by": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaced By"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Relationships"
       },
       "Research": {
         "properties": {
@@ -7725,6 +10632,92 @@
           }
         ]
       },
+      "ResearchAnswerRevision": {
+        "properties": {
+          "response_id": {
+            "type": "string",
+            "pattern": "^rsp_[0-9a-f]{64}$",
+            "title": "Response Id"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Request Id"
+          },
+          "thread_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Thread Id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "primary_execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Primary Execution Id"
+          },
+          "study_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Study Id"
+          },
+          "extension": {
+            "$ref": "#/components/schemas/ExecutionExtensionProvenance"
+          },
+          "acquisition_provenance": {
+            "$ref": "#/components/schemas/AcquisitionProvenanceReference"
+          },
+          "ai_text": {
+            "$ref": "#/components/schemas/AiTextSkipped"
+          },
+          "reuse_limitation": {
+            "type": "string",
+            "const": "retired_response_plan",
+            "title": "Reuse Limitation"
+          },
+          "published_at_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Published At Ms"
+          },
+          "content": {
+            "$ref": "#/components/schemas/ResearchResponseContent"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerExecutionReceipt"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "research_request_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Research Request Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "response_id",
+          "request_id",
+          "thread_id",
+          "version",
+          "published_at_ms",
+          "content",
+          "sources"
+        ],
+        "title": "ResearchAnswerRevision",
+        "description": "An immutable response committed by the research publisher."
+      },
       "ResearchAnswers": {
         "properties": {
           "answers": {
@@ -7767,6 +10760,13 @@
         "properties": {
           "request": {
             "$ref": "#/components/schemas/RunRequest"
+          },
+          "execution_attachments": {
+            "items": {
+              "$ref": "#/components/schemas/ExecutionAttachment"
+            },
+            "type": "array",
+            "title": "Execution Attachments"
           },
           "conversation_key": {
             "anyOf": [
@@ -8214,6 +11214,64 @@
         ],
         "title": "ResponseTablePage",
         "description": "One bounded page of a saved answer's table, never an implicit full result."
+      },
+      "Revisions": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "source_cutoff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Cutoff"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "available"
+        ],
+        "title": "Revisions"
       },
       "RunParameters": {
         "properties": {
@@ -8834,6 +11892,17 @@
             "type": "array",
             "title": "Context"
           },
+          "source_selection_ids": {
+            "items": {
+              "type": "string",
+              "pattern": "^selection:[a-f0-9]{64}$"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "title": "Source Selection Ids",
+            "description": "Owned, retained discovery selections whose sources are available to the study."
+          },
           "outputs": {
             "items": {
               "oneOf": [
@@ -8892,6 +11961,88 @@
         ],
         "title": "RunRequest"
       },
+      "SavedCandidate": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "format": {
+            "$ref": "#/components/schemas/Format"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "schema": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Json"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columns"
+          },
+          "needs_detail": {
+            "anyOf": [
+              {
+                "type": "boolean",
+                "const": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Detail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "format",
+          "source_ref"
+        ],
+        "title": "SavedCandidate"
+      },
       "SavedDataset": {
         "properties": {
           "archived": {
@@ -8937,79 +12088,6 @@
         ],
         "title": "SavedDataset"
       },
-      "SavedResearchResponse": {
-        "properties": {
-          "response_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Response Id"
-          },
-          "request_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Request Id"
-          },
-          "thread_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Thread Id"
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Version"
-          },
-          "primary_execution_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Primary Execution Id"
-          },
-          "study_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Study Id"
-          },
-          "extension": {
-            "$ref": "#/components/schemas/ExecutionExtensionProvenance"
-          },
-          "acquisition_provenance": {
-            "$ref": "#/components/schemas/AcquisitionProvenanceReference"
-          },
-          "ai_text": {
-            "$ref": "#/components/schemas/AiTextSkipped"
-          },
-          "reuse_limitation": {
-            "type": "string",
-            "const": "retired_response_plan",
-            "title": "Reuse Limitation"
-          },
-          "published_at_ms": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Published At Ms"
-          },
-          "content": {
-            "$ref": "#/components/schemas/ResearchResponseContent"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "response_id",
-          "request_id",
-          "thread_id",
-          "version",
-          "published_at_ms",
-          "content"
-        ],
-        "title": "SavedResearchResponse",
-        "description": "A Backend-owned answer revision. One query can have many named parts."
-      },
       "SavedStudy": {
         "properties": {
           "study_id": {
@@ -9050,6 +12128,355 @@
         ],
         "title": "SavedStudy"
       },
+      "ScopeIssue": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/Code"
+          },
+          "field": {
+            "$ref": "#/components/schemas/FieldModel"
+          },
+          "requested": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Requested"
+          },
+          "available": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Available"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Source Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "field",
+          "requested",
+          "available",
+          "source_ids"
+        ],
+        "title": "ScopeIssue"
+      },
+      "SearchFilters": {
+        "properties": {
+          "providers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Provider"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providers"
+          },
+          "kinds": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SourceKind"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kinds"
+          },
+          "countries": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Countries"
+          },
+          "asset_classes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Classes"
+          },
+          "exchanges": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchanges"
+          },
+          "sectors": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sectors"
+          },
+          "industries": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industries"
+          },
+          "security_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Security Types"
+          },
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "support": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SupportState"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support"
+          },
+          "categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categories"
+          },
+          "classifications": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classifications"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "frequency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequency"
+          },
+          "loaders": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loaders"
+          },
+          "macrobond": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Macrobond"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SearchFilters"
+      },
+      "SearchRequestFailure": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "message"
+        ],
+        "title": "SearchRequestFailure"
+      },
+      "SelectSourcesRequest": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Session Id"
+          },
+          "candidate_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Candidate Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "session_id",
+          "candidate_ids"
+        ],
+        "title": "SelectSourcesRequest"
+      },
+      "SelectedInputs": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "const": "epoch-selected-inputs-v1",
+            "title": "Format"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRecord"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "saved": {
+            "items": {
+              "$ref": "#/components/schemas/PrivateSource"
+            },
+            "type": "array",
+            "title": "Saved"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "format",
+          "id",
+          "owner",
+          "created_at",
+          "sources",
+          "saved"
+        ],
+        "title": "SelectedInputs"
+      },
       "SlippageType": {
         "type": "string",
         "enum": [
@@ -9082,6 +12509,16 @@
         ],
         "title": "SourceFutureCapability"
       },
+      "SourceKind": {
+        "type": "string",
+        "enum": [
+          "asset",
+          "series",
+          "release",
+          "calendar"
+        ],
+        "title": "SourceKind"
+      },
       "SourcePredecessorCapability": {
         "type": "string",
         "enum": [
@@ -9091,6 +12528,67 @@
         ],
         "title": "SourcePredecessorCapability"
       },
+      "SourceProfile": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "const": "FMP",
+            "title": "Provider"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "observed_at": {
+            "type": "string",
+            "title": "Observed At"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "cusip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cusip"
+          },
+          "cik": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cik"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "symbol",
+          "observed_at",
+          "isin",
+          "cusip",
+          "cik"
+        ],
+        "title": "SourceProfile"
+      },
       "SourceRangeCapability": {
         "type": "string",
         "enum": [
@@ -9099,6 +12597,624 @@
           "FullPayloadLocalSlice"
         ],
         "title": "SourceRangeCapability"
+      },
+      "SourceRecord": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SourceKind"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "definition": {
+            "type": "string",
+            "title": "Definition"
+          },
+          "identifiers": {
+            "items": {
+              "$ref": "#/components/schemas/Identifier"
+            },
+            "type": "array",
+            "title": "Identifiers"
+          },
+          "geography": {
+            "items": {
+              "$ref": "#/components/schemas/GeographyItem"
+            },
+            "type": "array",
+            "title": "Geography"
+          },
+          "asset_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Class"
+          },
+          "exchange": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "asset_attributes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetAttributes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asset_details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "frequency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequency"
+          },
+          "adjustment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjustment"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "publishers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publishers"
+          },
+          "relationships": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Relationships"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lifecycle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Lifecycle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification"
+          },
+          "history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/History"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "measurement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Measurement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revisions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Revisions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_observation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Observation"
+          },
+          "support": {
+            "$ref": "#/components/schemas/Support"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/Delivery1"
+          },
+          "entitlement": {
+            "$ref": "#/components/schemas/Entitlement"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage2"
+          },
+          "qualifications": {
+            "items": {
+              "$ref": "#/components/schemas/Qualification"
+            },
+            "type": "array",
+            "title": "Qualifications"
+          },
+          "binding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoaderBinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "vendor_metadata": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Json"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Json"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Metadata",
+            "description": "Original provider-owned JSON, retained for audit and excluded from model projections."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "source_id",
+          "revision",
+          "kind",
+          "provider",
+          "title",
+          "definition",
+          "identifiers",
+          "geography",
+          "asset_class",
+          "exchange",
+          "sector",
+          "unit",
+          "frequency",
+          "adjustment",
+          "publisher",
+          "classification",
+          "support",
+          "delivery",
+          "entitlement",
+          "coverage",
+          "qualifications",
+          "binding",
+          "evidence"
+        ],
+        "title": "SourceRecord"
+      },
+      "SpaceDataset": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "dataset",
+            "title": "Kind",
+            "default": "dataset"
+          },
+          "dataset_ref": {
+            "type": "string",
+            "title": "Dataset Ref"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "saved_at": {
+            "type": "string",
+            "title": "Saved At"
+          },
+          "schema_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Schema Fields"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceMatch"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dataset_ref",
+          "name",
+          "format",
+          "saved_at"
+        ],
+        "title": "SpaceDataset"
+      },
+      "SpaceDocument": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "document",
+            "title": "Kind",
+            "default": "document"
+          },
+          "file_ref": {
+            "type": "string",
+            "title": "File Ref"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "media_type": {
+            "type": "string",
+            "title": "Media Type"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "uploaded_at": {
+            "type": "string",
+            "title": "Uploaded At"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceMatch"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "file_ref",
+          "name",
+          "media_type",
+          "status",
+          "uploaded_at"
+        ],
+        "title": "SpaceDocument"
+      },
+      "SpaceFolderItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "folder",
+            "title": "Kind",
+            "default": "folder"
+          },
+          "folder_ref": {
+            "type": "string",
+            "title": "Folder Ref"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "folder_ref",
+          "name"
+        ],
+        "title": "SpaceFolderItem"
+      },
+      "SpaceMatch": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "name",
+              "media_type",
+              "schema",
+              "family",
+              "input",
+              "study_asset"
+            ],
+            "title": "Field"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field",
+          "value"
+        ],
+        "title": "SpaceMatch"
+      },
+      "SpaceModel": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "model",
+            "title": "Kind",
+            "default": "model"
+          },
+          "model_ref": {
+            "type": "string",
+            "title": "Model Ref"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest"
+          },
+          "manifest_sha256": {
+            "type": "string",
+            "title": "Manifest Sha256"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceMatch"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model_ref",
+          "name",
+          "family",
+          "digest",
+          "manifest_sha256"
+        ],
+        "title": "SpaceModel"
+      },
+      "SpaceNext": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "all",
+              "documents",
+              "datasets",
+              "folders",
+              "models"
+            ],
+            "title": "Kind"
+          },
+          "cursor": {
+            "type": "string",
+            "title": "Cursor"
+          },
+          "folder_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Ref"
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "names",
+              "contents",
+              "relevance"
+            ],
+            "title": "Match",
+            "default": "names"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "cursor"
+        ],
+        "title": "SpaceNext"
+      },
+      "SpacePassage": {
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "title": "File Ref"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "file_ref",
+          "name",
+          "text",
+          "link"
+        ],
+        "title": "SpacePassage"
       },
       "SpacePlacementRequest": {
         "properties": {
@@ -9197,6 +13313,158 @@
           "ref"
         ],
         "title": "SpaceResourceRef"
+      },
+      "SpaceSearchRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Query",
+            "description": "Words to find. Empty lists a bounded page; use `next` for more.",
+            "default": ""
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "names",
+              "contents",
+              "relevance"
+            ],
+            "title": "Match",
+            "description": "relevance: names, available schema/model-input metadata and already-readable document text. names: names only. contents: exact words in documents that have been read; unread documents are counted, not searched.",
+            "default": "relevance"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "all",
+              "documents",
+              "datasets",
+              "folders",
+              "models"
+            ],
+            "title": "Kind",
+            "default": "all"
+          },
+          "folder_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^folder:[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Ref",
+            "description": "List this folder only."
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor",
+            "description": "Cursor from a `next` entry. Send it with the original query and every filter from that entry, including match and kind."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SpaceSearchRequest"
+      },
+      "SpaceSearchResult": {
+        "properties": {
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SpaceDocument"
+                },
+                {
+                  "$ref": "#/components/schemas/SpaceDataset"
+                },
+                {
+                  "$ref": "#/components/schemas/SpaceFolderItem"
+                },
+                {
+                  "$ref": "#/components/schemas/SpaceModel"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/SpacePassage"
+            },
+            "type": "array",
+            "title": "Passages"
+          },
+          "unavailable_sources": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "all",
+                "documents",
+                "datasets",
+                "folders",
+                "models"
+              ]
+            },
+            "type": "array",
+            "title": "Unavailable Sources"
+          },
+          "unavailable_metadata": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unavailable Metadata"
+          },
+          "coverage": {
+            "type": "string",
+            "title": "Coverage",
+            "default": "Bounded available source pages only; saved Study catalogue search is not yet supported. Folder relevance covers member metadata, not document text. Matches do not establish usefulness; continue every next cursor before claiming absence."
+          },
+          "unread_documents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unread Documents"
+          },
+          "next": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceNext"
+            },
+            "type": "array",
+            "title": "Next"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SpaceSearchResult"
+      },
+      "Status": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "no_match",
+          "incomplete",
+          "needs_detail",
+          "error"
+        ],
+        "title": "Status"
       },
       "StructuredImportOptions": {
         "properties": {
@@ -9340,6 +13608,89 @@
           "preview"
         ],
         "title": "StructuredImportResult"
+      },
+      "Support": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/SupportState"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state",
+          "reason"
+        ],
+        "title": "Support"
+      },
+      "SupportState": {
+        "type": "string",
+        "enum": [
+          "qualified",
+          "held",
+          "excluded",
+          "unknown"
+        ],
+        "title": "SupportState"
+      },
+      "SymbolChange": {
+        "properties": {
+          "old_symbol": {
+            "type": "string",
+            "title": "Old Symbol"
+          },
+          "new_symbol": {
+            "type": "string",
+            "title": "New Symbol"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "old_symbol",
+          "new_symbol",
+          "effective_date",
+          "company_name",
+          "source"
+        ],
+        "title": "SymbolChange"
       },
       "TableOrder": {
         "properties": {
@@ -9801,6 +14152,41 @@
         ],
         "title": "TokenResponse"
       },
+      "UploadPartRequest": {
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "File Ref"
+          },
+          "upload_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Upload Id"
+          },
+          "part_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Part Index"
+          },
+          "content_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "file_ref",
+          "upload_id",
+          "part_index",
+          "content_sha256"
+        ],
+        "title": "UploadPartRequest"
+      },
       "UserFileDescriptor": {
         "properties": {
           "category": {
@@ -9901,6 +14287,116 @@
           "archived"
         ],
         "title": "UserFileStatus"
+      },
+      "UserFileUploadSession": {
+        "properties": {
+          "chunk_size_bytes": {
+            "type": "integer",
+            "title": "Chunk Size Bytes"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "file_ref": {
+            "type": "string",
+            "title": "File Ref"
+          },
+          "part_count": {
+            "type": "integer",
+            "title": "Part Count"
+          },
+          "required_headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Required Headers"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UserFileStatus"
+          },
+          "upload_id": {
+            "type": "string",
+            "title": "Upload Id"
+          },
+          "upload_url": {
+            "type": "string",
+            "title": "Upload Url"
+          },
+          "transfer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserFileUploadSessionTransfer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "chunk_size_bytes",
+          "file_ref",
+          "part_count",
+          "required_headers",
+          "status",
+          "upload_id",
+          "upload_url"
+        ],
+        "title": "UserFileUploadSession"
+      },
+      "UserFileUploadSessionTransfer": {
+        "type": "string",
+        "enum": [
+          "direct",
+          "proxied"
+        ],
+        "title": "UserFileUploadSessionTransfer",
+        "description": "Present when the request named a transfer. direct: put each part through linkFileUploadPart's link. proxied: PUT each part to upload_url."
+      },
+      "Vendor": {
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Vendor"
       },
       "WebContentOptions": {
         "properties": {
@@ -10329,7 +14825,7 @@
     }
   ],
   "x-epoch-scopes": {
-    "read": "Read research, executions, answers and webhooks.",
+    "read": "Read research, executions, answers and webhooks. Search Space and discover datasets.",
     "research": "Start and answer research.",
     "execute": "Run saved studies.",
     "files:write": "Upload files and prepare and review datasets.",

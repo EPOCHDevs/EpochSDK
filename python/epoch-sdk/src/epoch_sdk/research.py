@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import time
 from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Literal, TypedDict
@@ -39,13 +38,14 @@ from .extensions import ExecutionExtensionClient
 from .files import FileClient
 from .files_api.core.api_error import ApiError as FilesApiError
 from .research_operations import (
+    ExecutionAttachment,
     ResearchLaunch,
     ResearchOperationsClient,
     ResearchPhase,
     ResearchRecord,
     ResearchRuntime,
 )
-from .responses import ResponseTablePage, SavedResearchResponse
+from .responses import ResearchAnswerRevision, ResponseTablePage, SavedResearchResponse
 from .sources import SourceClient
 from .supervisor import (
     ChosenExecution,
@@ -85,7 +85,7 @@ class ResearchCompleted(Contract):
     status: Literal["succeeded"] = "succeeded"
     request_id: str
     reusable_study: SavedStudy | None = None
-    response: SavedResearchResponse
+    response: ResearchAnswerRevision
     operation_id: str | None = None
 
 
@@ -112,7 +112,6 @@ type ResearchResult = ResearchAccepted | ResearchCompleted | NeedsInput | InProg
 # A research is complete when the agent's turn that answers it has ended. A turn
 # that still shows as running this long after Backend recorded its outcome is
 # reported complete with the outputs that exist.
-TURN_END_LIMIT_MS = 15 * 60 * 1000
 
 
 @asynccontextmanager
@@ -391,8 +390,8 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
 
     async def response(
         self, response_id: str, *, version: int | None = None
-    ) -> SavedResearchResponse:
-        """Read a saved answer directly from Backend."""
+    ) -> ResearchAnswerRevision:
+        """Read an immutable answer revision from Platform."""
         return await self.supervisor.response(response_id, version=version)
 
     async def response_table(
@@ -481,6 +480,11 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                     **options, request_options={"max_retries": 0},
                 )
             except ApiError as error:
+                if error.status_code == 422 and execution_attachments:
+                    raise EpochError(DomainError(
+                        code="INVALID_REQUEST", retryable=False,
+                        message="Attach a completed saved execution you can access.",
+                    )) from error
                 if error.status_code == 409:
                     raise await self._execution_admission_conflict(operation_id, error) from error
                 raise
@@ -519,23 +523,18 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                 or provenance.source_execution_id != (record.request.source_execution_id or "")
                 or provenance.additional_sources != record.request.additional_sources
                 or any(provenance.execution_parameter_bindings.get(name) != value
-                       for name, value in (record.request.execution_parameter_bindings or {}).items())
-                or outputs.response_id != record.response_id or outputs.response_version != record.response_version
-                or (record.response_id is None) != (record.response_version is None)):
+                       for name, value in (record.request.execution_parameter_bindings or {}).items())):
             raise ValueError("The ordinary publication differs from its exact execution/output pins")
-        if record.response_id is None:
+        if outputs.response is None:
             if answer is not None:
-                raise ValueError("The ordinary publication has no declared answer pin")
+                raise ValueError("The accepted execution has no prepared answer")
             return None
         if answer is None:
-            answer = await self.response(record.response_id, version=record.response_version)
-        # An accepted output revision publishes its answer under the edit's own request.
-        revised = record.output_revision is not None and record.output_revision.version > 1
-        if ((not revised and answer.request_id != record.request_id) or answer.response_id != record.response_id
-                or answer.version != record.response_version or answer.primary_execution_id != record.execution_id
+            answer = await self._publish_execution_output(record)
+        if (answer is None or answer.primary_execution_id != record.execution_id
                 or answer.study_id != record.request.study_id or answer.extension != provenance
                 or answer.thread_id != (record.request.thread_id or record.execution_id)):
-            raise ValueError("The ordinary answer differs from its exact native publication")
+            raise ValueError("The answer differs from the exact accepted execution output")
         return answer
 
     async def _execution_admission_conflict(self, operation_id: str, error: ApiError) -> EpochError:
@@ -639,22 +638,9 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                     or child.extension_outputs.provenance.base_presentation != child.request.base_presentation
                     or any(child.extension_outputs.provenance.execution_parameter_bindings.get(name) != value
                            for name, value in (child.request.execution_parameter_bindings or {}).items())
-                    or child.extension_outputs.response_id != child.response_id
-                    or child.extension_outputs.response_version != child.response_version
-                    or (child.response_id is None) != (child.response_version is None)
-                    or child.response_version not in {None, 1}
-                    or child.response_id != record.response_id or child.response_version != record.response_version):
+):
                 raise ValueError("The report outcome differs from the admitted original and frozen report")
-            response = None
-            if record.response_id is not None:
-                if record.response_version is None:
-                    raise ValueError("The report answer has no pinned revision")
-                response = await self.response(record.response_id, version=record.response_version)
-                if (response.request_id != child.request_id or response.primary_execution_id != child.execution_id
-                        or response.study_id != child.request.study_id or response.thread_id != (child.request.thread_id or child.execution_id)
-                        or response.extension != child.extension_outputs.provenance or response.response_id != child.extension_outputs.response_id
-                        or response.version != child.extension_outputs.response_version):
-                    raise ValueError("The published report answer differs from its exact native output pins")
+            response = await self._publish_execution_output(child)
             study = result.reusable_study.model_copy(update={"report_template": record.request.report_template})
             result = result.model_copy(update={"response": response, "reusable_study": study, "report": child})
         elif record.response_phase is not None:
@@ -690,47 +676,21 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
         thread_id: str | None = None,
         operation_id: str | None = None,
         wait: bool = True,
+        execution_attachments: list[ExecutionAttachment] | None = None,
     ) -> ResearchResult:
         request = RunRequest.model_validate(request.to_wire())
         if request.study_id is not None or request.source_execution_id is not None:
             raise ValueError("Use the separate saved-study execution action for prepared work")
         if request.auto_ingest:
             raise ValueError("Automatic ingestion is outside the core research capability")
-        if not wait and operation_id is None:
-            raise ValueError("Nonblocking research requires a readable operation_id")
-        if request.source_selection_ids and operation_id is None:
-            operation_id = "research-" + uuid4().hex
-        if operation_id is not None:
-            return await self._research_operation(request, operation_id, thread_id, wait=wait)
-        async with _boundary(None):
-            record = await self.research_operations.create_sdk_request(
-                request=RunRequest.model_validate(request.to_wire()),
-                request_options={"max_retries": 0},
-            )
-        async with _boundary(record.request_id):
-            handle = await self.supervisor.prepare(thread_id, request_id=record.request_id)
-            await self.research_operations.update_sdk_request(
-                record.request_id,
-                expected_version=record.version,
-                runtime=ResearchRuntime(
-                    thread_id=handle.thread_id,
-                    assistant_id=handle.assistant_id,
-                    execution_ids_before=handle.execution_ids_before,
-                    outcome_ids_before=handle.outcome_ids_before,
-                ),
-                request_options={"max_retries": 0},
-            )
-            outcome = await self.supervisor.submit(
-                handle,
-                sdk_request_id=record.request_id,
-                task=request.task
-                + "\n\nAccepted SDK research contract:\n"
-                + request.model_dump_json(by_alias=True, exclude_unset=True),
-            )
-            return await self._finish(record.request_id, outcome)
+        return await self._research_operation(
+            request, operation_id or f"research-{uuid4().hex}", thread_id, wait=wait,
+            execution_attachments=execution_attachments,
+        )
 
     async def _research_operation(
-        self, request: RunRequest, operation_id: str, thread_id: str | None, *, wait: bool = True
+        self, request: RunRequest, operation_id: str, thread_id: str | None, *, wait: bool = True,
+        execution_attachments: list[ExecutionAttachment] | None = None,
     ) -> ResearchResult:
         request = RunRequest.model_validate(request)
         if request.study_id is not None or request.source_execution_id is not None:
@@ -745,14 +705,21 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             )
             try:
                 record = await self.research_operations.create_sdk_request(
-                    request=RunRequest.model_validate(
-                        request.model_dump(mode="json", by_alias=True, exclude_none=True)
-                    ),
+                    request=request,
                     operation_id=operation_id,
                     launch=launch,
+                    **({"execution_attachments": execution_attachments} if execution_attachments else {}),
                     request_options={"max_retries": 0},
                 )
             except ApiError as error:
+                if error.status_code == 422 and execution_attachments:
+                    raise EpochError(
+                        DomainError(
+                            code="INVALID_REQUEST",
+                            message="Attach a completed saved execution you can access.",
+                            retryable=False,
+                        )
+                    ) from error
                 if error.status_code == 409:
                     raise EpochError(
                         DomainError(
@@ -769,7 +736,6 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             if (
                 record.response_version is not None
                 or record.error is not None
-                or record.native_execution_request_id is not None
             ):
                 return await self._reattached(record.request_id, wait=wait)
             if record.runtime is None:
@@ -805,7 +771,6 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             if (
                 record.response_version is not None
                 or record.error is not None
-                or record.native_execution_request_id is not None
             ):
                 return await self._reattached(record.request_id, wait=wait)
             if record.graph_run_id is None and record.response_version is None:
@@ -820,7 +785,6 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                 if (
                     record.response_version is not None
                     or record.error is not None
-                    or record.native_execution_request_id is not None
                 ):
                     return await self._reattached(record.request_id, wait=wait)
                 if record.graph_run_id is None:
@@ -830,7 +794,6 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             if (
                 record.response_version is not None
                 or record.error is not None
-                or record.native_execution_request_id is not None
             ):
                 return await self._reattached(record.request_id, wait=wait)
             if not wait:
@@ -908,11 +871,7 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                     )
                 )
             if record.response_version is not None:
-                return await self._settled(record)
-            if record.native_execution_request_id is not None:
-                # Backend retains the admitted native operation independently
-                # of this client and of a later turn on the same conversation.
-                return InProgress(handle=self._handle(record))
+                return await self._completed(record)
             if record.runtime is None or (
                 record.operation_id is not None and record.graph_run_id is None
             ):
@@ -926,160 +885,39 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             )
 
     async def _reattached(self, request_id: str, *, wait: bool) -> ResearchResult:
-        """A reattached operation's state; waiting follows a running turn to its end."""
         result = await self.research_status(request_id)
         if wait and isinstance(result, InProgress):
-            record = await self.research_operations.get_sdk_request(
-                request_id, request_options={"max_retries": 0}
-            )
-            if record.response_version is not None and record.graph_run_id is not None:
-                # Backend recorded the outcome; the answer is final when the turn ends.
-                await self.supervisor.join_operation(self._handle(record))
-                return await self.research_status(request_id)
+            return await self._finish(request_id, await self.supervisor.join_operation(result.handle))
         return result
-
-    async def _settled(self, record: ResearchRecord) -> ResearchCompleted | InProgress:
-        """A recorded outcome is the research's answer once the agent's turn has ended.
-
-        Backend records the outcome when the first run publishes, but the agent may still revise
-        that run's outputs in the same turn. Callers see the research as running until the turn
-        ends, then receive the final answer.
-        """
-        if await self._turn_running(record):
-            return InProgress(handle=self._handle(record))
-        return await self._completed(record)
-
-    async def _turn_running(self, record: ResearchRecord) -> bool:
-        if record.runtime is None or record.graph_run_id is None:
-            return False
-        if time.time() * 1000 - record.updated_at_ms >= TURN_END_LIMIT_MS:
-            # A turn that never ends: report the outputs that exist.
-            return False
-        try:
-            run = await self.supervisor.graph.runs.get(record.runtime.thread_id, record.graph_run_id)
-        except httpx.HTTPStatusError as error:
-            if error.response.status_code == 404:
-                return False  # The run or its conversation is gone; its turn has ended.
-            raise
-        if (run.get("metadata") or {}).get("epoch_sdk_request_id") != record.request_id:
-            return False  # Not this research's turn; it cannot hold back the recorded outcome.
-        return run["status"] in {"pending", "running"}
 
     async def _completed(self, record: ResearchRecord) -> ResearchCompleted:
         if record.response_id is None or record.response_version is None:
             raise ValueError("The research request has no pinned answer")
-        answer_id, answer_version = record.response_id, record.response_version
-        native: SdkExecutionRecord | None = None
-        revised = False
-        if record.native_execution_request_id is not None:
-            native = await self.backend.sdk_requests.get_sdk_execution_request(
-                record.native_execution_request_id, request_options={"max_retries": 0}
-            )
-            # Backend pins the original answer; the run's current accepted output revision is the
-            # answer the agent ended its turn with. A revision's answer has its own identity.
-            revised = native.output_revision is not None and native.output_revision.version > 1
-            if revised:
-                if native.response_id is None or native.response_version is None:
-                    raise EpochError(
-                        DomainError(
-                            code="OUTPUT_VALIDATION_FAILED",
-                            message="The run's final output revision has no answer for this query.",
-                            retryable=False,
-                        ),
-                        execution_id=record.current_execution_id,
-                    )
-                answer_id, answer_version = native.response_id, native.response_version
-        response = await self.supervisor.response(answer_id, version=answer_version)
-        request = RunRequest.model_validate_json(
-            record.request.model_dump_json(by_alias=True, exclude_unset=True)
-        )
-        if (
-            (not revised
-             and response.request_id != (record.native_execution_request_id or record.request_id))
-            or response.response_id != answer_id
-            or response.version != answer_version
-            or record.runtime is None
-            or response.thread_id != record.runtime.thread_id
-            or response.primary_execution_id != record.current_execution_id
-            or response.content.declarations != request.outputs
-        ):
-            raise EpochError(
-                DomainError(
-                    code="OUTPUT_VALIDATION_FAILED",
-                    message="Saved answer identity, source or declarations differ from this query.",
-                    retryable=False,
-                ),
-                execution_id=record.current_execution_id,
-            )
-        if native is not None and (
-            native.request_id != record.native_execution_request_id
-            or (
-                native.request.research_request_id is not None
-                and native.request.research_request_id != record.request_id
-            )
-            or native.request.thread_id != record.runtime.thread_id
-            or native.execution_id != record.current_execution_id
-            or native.response_phase is None
-            or native.response_phase.value != "outputs_recorded"
-            or native.error is not None
-            or native.response_id != response.response_id
-            or native.response_version != response.version
-            or native.extension_outputs is None
-            or native.extension_outputs.response_id != response.response_id
-            or native.extension_outputs.response_version != response.version
-            or native.extension_outputs.provenance != response.extension
-            or native.extension_outputs.provenance.additional_sources != native.request.additional_sources
-        ):
-            raise ValueError("The research answer differs from its original native operation")
+        response = await self.response(record.response_id, version=record.response_version)
+        if (record.runtime is None or (response.research_request_id or response.request_id) != record.request_id
+                or response.thread_id != record.runtime.thread_id
+                or response.content.declarations != record.request.outputs):
+            raise EpochError(DomainError(code="OUTPUT_VALIDATION_FAILED", retryable=False,
+                message="The committed answer differs from the accepted research request."))
+
         reusable = None
-        if native is not None and native.request.input_tables is None:
-            if (record.source_execution_id is not None or native.request.source_execution_id
-                    or native.request.research_request_id != record.request_id):
-                raise ValueError("The ordinary research answer has unexpected saved-input lineage")
-            await self._ordinary_answer(native, response)
-            reusable = SavedStudy(study_id=native.request.study_id,
-                source_execution_id=native.execution_id, thread_id=record.runtime.thread_id)
-        elif native is not None and record.source_execution_id is not None:
-            if native.request.source_execution_id != record.source_execution_id:
-                raise ValueError("The saved report differs from the retained original execution")
-            original = None
-            snapshot = None
+        execution = record.source_execution_id or response.primary_execution_id
+        if (response.reuse_limitation is None and execution is not None
+                and any(source.execution_id == execution for source in response.sources)):
             try:
-                original = await self.supervisor.execution(record.source_execution_id)
-                snapshot = await self.backend.studies_executions.get_the_per_execution_study_snapshot_as_run_source_assets_screen(
-                    record.source_execution_id, request_options={"max_retries": 0}
-                )
+                job = await self.supervisor.execution(execution)
             except ApiError as error:
                 if error.status_code != 404:
                     raise
-            if (original is not None and snapshot is not None and (
-                    original.id != record.source_execution_id or snapshot.execution_id != original.id
-                    or snapshot.definition_id != original.definition_id or original.status.value != "completed")):
-                raise ValueError("The retained original differs from its owned completed study snapshot")
-            if (original is not None and snapshot is not None
-                    and original.execution_type in {"research", "backtest"} and original.parent_execution_id is None
-                    and original.visibility in {None, "primary"} and snapshot.execution_input is None
-                    and snapshot.study.authoring_origin.value == "agent"):
-                reusable = SavedStudy(study_id=original.definition_id, source_execution_id=original.id,
-                    thread_id=record.runtime.thread_id,
-                    report_template=ExecutionReportReference(request_id=native.request_id))
-        if (
-            record.native_execution_request_id is None
-            and response.extension is None
-            and response.reuse_limitation is None
-            and response.primary_execution_id is not None
-            and response.study_id is not None
-        ):
-            reusable = SavedStudy(
-                study_id=response.study_id,
-                source_execution_id=response.primary_execution_id,
-                thread_id=record.runtime.thread_id,
-            )
-        if response.reuse_limitation is not None:
-            reusable = None
-        completed = ResearchCompleted(
-            status="succeeded", request_id=record.request_id, response=response
-        )
+            else:
+                if (job.status.value == "completed" and job.execution_type in {"research", "backtest"}
+                        and job.parent_execution_id is None and job.visibility in {None, "primary"}):
+                    report = (ExecutionReportReference(request_id=record.native_execution_request_id)
+                              if record.source_execution_id and record.native_execution_request_id else None)
+                    reusable = SavedStudy(study_id=job.definition_id, source_execution_id=execution,
+                                          thread_id=record.runtime.thread_id,
+                                          **({"report_template": report} if report is not None else {}))
+        completed = ResearchCompleted(status="succeeded", request_id=record.request_id, response=response)
         if reusable is not None:
             completed.reusable_study = reusable
         if record.operation_id is not None:
@@ -1106,6 +944,7 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             record.request_id,
             expected_version=record.version,
             error=ErrorResponse.model_validate(wire.to_wire()),
+            failure_graph_run_id=record.graph_run_id,
             request_options={"max_retries": 0},
         )
         return ResearchError(failure)
@@ -1138,11 +977,9 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
             request_options={"max_retries": 0},
         )
         if record.response_version is not None:
-            return await self._settled(record)
+            return await self._completed(record)
         if record.error is not None:
             return await self.research_status(request_id)
-        if record.native_execution_request_id is not None:
-            return InProgress(handle=self._handle(record))
         if (
             record.operation_id is not None
             and outcome.handle is not None
@@ -1176,56 +1013,14 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                 ),
                 outcome.execution_id,
             )
-        if not isinstance(outcome, PublishedAnswer):
-            raise await self._fail(
-                record,
-                DomainError(
-                    code="OUTPUT_VALIDATION_FAILED",
-                    message="Research completion requires an explicit published answer.",
-                    retryable=False,
-                ),
-            )
-        reference = outcome.response
-        try:
-            response = await self.supervisor.response(
-                reference.response_id, version=reference.version
-            )
-        except EpochError as error:
-            if error.error.code == "NOT_FOUND":
-                raise await self._fail(
-                    record,
-                    DomainError(
-                        code="OUTPUT_VALIDATION_FAILED",
-                        message="The published answer reference is not saved.",
-                        retryable=False,
-                    ),
-                    reference.primary_execution_id,
-                ) from error
-            raise
-        if response.reference() != reference:
-            raise await self._fail(
-                record,
-                DomainError(
-                    code="OUTPUT_VALIDATION_FAILED",
-                    message="Published answer reference differs from storage.",
-                    retryable=False,
-                ),
-            )
-        if response.primary_execution_id is None:
-            record = await self.research_operations.update_sdk_request(
-                request_id,
-                expected_version=record.version,
-                response_id=response.response_id,
-                response_version=response.version,
-                request_options={"max_retries": 0},
-            )
-        else:
-            record = await self.research_operations.update_sdk_request(
-                request_id,
-                expected_version=record.version,
-                current_execution_id=response.primary_execution_id,
-                response_id=response.response_id,
-                response_version=response.version,
-                request_options={"max_retries": 0},
-            )
-        return await self._completed(record)
+        # A graph receipt cannot commit or replace an answer. The publisher and
+        # the terminal observer may race, so refresh before recording failure.
+        committed = await self.research_operations.get_sdk_request(request_id)
+        if committed.response_id is not None:
+            return await self._completed(committed)
+        if committed.error is not None or committed.version != record.version:
+            return await self.research_status(request_id)
+        raise await self._fail(record, DomainError(
+            code="OUTPUT_VALIDATION_FAILED", retryable=False,
+            message="The research attempt ended without a committed answer.",
+        ), outcome.response.primary_execution_id if isinstance(outcome, PublishedAnswer) else None)
