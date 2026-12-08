@@ -19965,6 +19965,17 @@
             "title": "Source Execution Id",
             "type": "string"
           },
+          "source_selection_ids": {
+            "description": "Owned, retained discovery selections whose sources are available to the study.",
+            "items": {
+              "pattern": "^selection:[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Source Selection Ids",
+            "type": "array",
+            "uniqueItems": true
+          },
           "study_id": {
             "description": "Execute this exact authorized study.",
             "minLength": 1,
@@ -33460,7 +33471,7 @@
       "Platform_TextValue",
       "Platform_UpdateResearch"
     ],
-    "sha256": "90147858a8c810a56df0327560685962721974c34573d99768a17d71c6b58c27",
+    "sha256": "f0a3e986476f041088aa89acae26ebc7a43d0d5426dc31a56d21e97653cb2ad8",
     "source": "EpochPlatform/contracts/research.openapi.json"
   },
   "x-native-parameter-sha256": "caf22be0de27dc495082f87f578214e1a9e4739a4fc1a53b4bd02066d0c57e5c",
