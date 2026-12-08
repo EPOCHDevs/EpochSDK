@@ -311,7 +311,10 @@ def test_execution_order_alone_never_selects_a_primary_answer() -> None:
 
 def test_checkpoint_default_null_reference_fields_allow_an_execution_free_answer() -> None:
     async def scenario() -> None:
-        reference = {**published("unused"), "primary_execution_id": None, "study_id": None}
+        reference = {
+            **published("unused"), "primary_execution_id": None, "study_id": None,
+            "extension": None, "acquisition_provenance": None, "ai_text": None, "reuse_limitation": None,
+        }
         async with clients([{"published_response": reference}]) as (client, _, backend_calls):
             result = await client.run("A brief explanation")
             assert isinstance(result, PublishedAnswer)
@@ -322,7 +325,7 @@ def test_checkpoint_default_null_reference_fields_allow_an_execution_free_answer
     asyncio.run(scenario())
 
 
-@pytest.mark.parametrize("invalid", [{"response_id": None}, {"study_id": "study-one"}])
+@pytest.mark.parametrize("invalid", [{"response_id": None}, {"study_id": "study-one"}, {"unknown": None}])
 def test_checkpoint_null_normalization_keeps_required_and_paired_source_validation(invalid) -> None:
     async def scenario() -> None:
         reference = {
@@ -696,7 +699,12 @@ def test_reconnected_execution_can_be_chosen_from_current_outcomes() -> None:
             "next_action_outcomes": {"current": outcome("existing")},
             "published_response": published("existing"),
         }
-        async with clients([values], before={"execution_ids": ["existing"]}) as (client, _, _):
+        before = {
+            "execution_ids": ["existing"],
+            "published_response": {**published("existing"), "acquisition_provenance": None,
+                                   "ai_text": None, "reuse_limitation": None},
+        }
+        async with clients([values], before=before) as (client, _, _):
             result = await client.run("Check the current execution", thread_id=THREAD)
             assert (
                 isinstance(result, PublishedAnswer)

@@ -311,13 +311,17 @@ class _State(BaseModel):
         if value is None:
             return None
         if isinstance(value, dict):
-            # Native checkpoint serialization includes default null metadata.
-            # Normalize only the known optional reference fields at this boundary.
+            # Checkpoint snapshots can include the model's default nulls. Follow
+            # the response contract so new optional metadata round-trips here.
             raw = cast(dict[str, object], value)
+            optional = {
+                field.alias or name for name, field in ResponseReference.model_fields.items()
+                if not field.is_required() and field.default is None
+            }
             value = {
                 key: item
                 for key, item in raw.items()
-                if key not in {"primary_execution_id", "study_id", "ai_text"} or item is not None
+                if key not in optional or item is not None
             }
         return ResponseReference.model_validate(value)
 
