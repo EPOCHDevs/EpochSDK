@@ -915,9 +915,8 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                     report = (ExecutionReportReference(request_id=record.native_execution_request_id)
                               if record.source_execution_id and record.native_execution_request_id else None)
                     reusable = SavedStudy(study_id=job.definition_id, source_execution_id=execution,
-                                          thread_id=record.runtime.thread_id)
-                    if report is not None:
-                        reusable.report_template = report
+                                          thread_id=record.runtime.thread_id,
+                                          **({"report_template": report} if report is not None else {}))
         completed = ResearchCompleted(status="succeeded", request_id=record.request_id, response=response)
         if reusable is not None:
             completed.reusable_study = reusable

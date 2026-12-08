@@ -393,3 +393,21 @@ def test_sdk_can_complete_a_published_answer_without_starting_an_execution():
             assert not any("/studies/executions/" in call.url.path for call in calls)
 
     asyncio.run(scenario())
+
+
+def test_published_report_reopens_with_the_original_study_and_report_receipt():
+    async def scenario():
+        async with clients() as (sdk, records, graph_calls, _):
+            await sdk.research(RunRequest.model_validate(REQUEST))
+            report = "req_" + "2" * 32
+            records.update(source_execution_id="new", native_execution_request_id=report)
+            graph_calls.clear()
+            result = await sdk.research_status(REQUEST_ID)
+            assert isinstance(result, ResearchCompleted)
+            assert result.reusable_study is not None
+            assert result.reusable_study.source_execution_id == "new"
+            assert result.reusable_study.report_template is not None
+            assert result.reusable_study.report_template.request_id == report
+            assert graph_calls == []
+
+    asyncio.run(scenario())
