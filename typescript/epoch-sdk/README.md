@@ -127,6 +127,15 @@ states. For a packed package installed in a consumer, set `EPOCH_SDK_TEST_ENTRY`
 and `EPOCH_NATIVE_TEST_ENTRY` to that consumer's installed entry points before
 running `node --test typescript/epoch-sdk/test/workflow.test.mjs`.
 
+For the Native backtest error contract, run the focused test with the installed
+generated package. Without an installed Native package the focused test reports
+skips. An explicit entry path that cannot load fails the test.
+
+```sh
+EPOCH_NATIVE_TEST_ENTRY=/path/to/installed/stratifyx/index.js \
+  node --test typescript/epoch-sdk/test/native-backtest-read-failures.test.mjs
+```
+
 These tests do not establish live authentication, graph deployment, engine job,
 or publication compatibility. Those require service acceptance against the
 target environment before release.
