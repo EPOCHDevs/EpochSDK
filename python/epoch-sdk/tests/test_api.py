@@ -500,6 +500,39 @@ def test_new_answer_readers_opt_in_to_skipped_text_metadata():
     assert seen[0].headers["Epoch-Features"] == "ai-text-skipped-v1"
 
 
+def test_public_client_reads_the_published_revision_and_sealed_sources():
+    from test_responses import example
+
+    answer = example()
+    answer["response_id"] = "rsp_" + "a" * 64
+    answer["sources"] = [{
+        "execution_id": answer["primary_execution_id"], "native_request_id": "req_" + "b" * 32,
+        "output_version": 3, "output_sha256": "c" * 64,
+    }]
+    answer["research_request_id"] = "req_" + "d" * 32
+
+    def handler(request):
+        assert request.url.params["version"] == str(answer["version"])
+        return httpx.Response(200, json=answer)
+
+    saved = client(handler).responses.get(answer["response_id"], version=answer["version"])
+    assert saved.to_wire() == answer
+
+
+def test_public_client_submits_typed_execution_attachments_and_reads_dashboard_links():
+    from epoch_sdk.research_operations import ExecutionAttachment
+
+    def handler(request):
+        assert json.loads(request.content)["execution_attachments"] == [{"execution_id": "execution-1"}]
+        return httpx.Response(202, json={
+            **RESEARCH, "links": {**RESEARCH["links"], "dashboards": ["https://app.epoch.trade/studies/study-1"]},
+        })
+
+    research = client(handler).research.create("Report on these results", outputs=[OUTPUT],
+        execution_attachments=[ExecutionAttachment(execution_id="execution-1")])
+    assert research.links.dashboards == ["https://app.epoch.trade/studies/study-1"]
+
+
 def test_one_shot_problem_preserves_corrected_request_guidance():
     problem = api_module.Problem.model_validate({
         'title': 'More context is required', 'status': 422, 'code': 'CLARIFICATION_REQUIRED', 'retryable': False,
