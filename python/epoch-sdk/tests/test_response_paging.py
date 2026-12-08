@@ -40,7 +40,16 @@ async def clients(*, wrong_count=False, wrong_offset=False):
     def respond(request):
         calls.append(request)
         if request.method == "GET":
-            return httpx.Response(200, json=example())
+            answer = example()
+            public_path = "/api/v1/integration/answers/" + answer["response_id"]
+            assert request.url.path in {public_path, public_path + "/versions/1"}
+            answer["sources"] = [{
+                "execution_id": answer["primary_execution_id"],
+                "native_request_id": "req_" + "a" * 32,
+                "output_version": 1,
+                "output_sha256": "b" * 64,
+            }]
+            return httpx.Response(200, json=answer)
         assert request.url.path == "/api/v1/studies/executions/example_execution/response-tables"
         body = json.loads(request.content)
         assert set(body) == {"table", "field_ids", "offset", "page_size", "order_by"}

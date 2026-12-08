@@ -23,7 +23,7 @@ def test_research_client_reads_saved_table_pages_without_running_research():
                 actual.extend(int(row[1]) for row in part.rows)
             assert actual == expected
             assert all(
-                call.url.path.startswith("/api/v1/research/responses/")
+                call.url.path.startswith("/api/v1/integration/answers/")
                 or call.url.path.endswith("/response-tables")
                 for call in calls
             )
