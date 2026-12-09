@@ -9,14 +9,14 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from .catalogue import CatalogueClient
-from .discovery_types import DiscoveryQuery, DiscoveryResult, SelectedInputs, AssetUniverseResult, ScreenInput1, ScreenInput2
-from .catalogue_types import CatalogueRequest, CatalogueResult
+from .discovery_types import DiscoveryQuery, DiscoveryResult, SelectedInputs, AssetUniverseResult
+from .catalogue_types import CatalogueRequest, CatalogueResult, ScreenAssetsRequest
 from .legacy_discovery_types import DiscoveryStoredQueryResponse
 
 from pydantic import TypeAdapter
 from stratifyx import AsyncStratifyX
 
-_SCREEN_REQUEST = TypeAdapter(ScreenInput1 | ScreenInput2)
+_SCREEN_REQUEST = TypeAdapter(ScreenAssetsRequest)
 
 
 class DatasetClient:
@@ -71,7 +71,7 @@ class DatasetClient:
             raise RuntimeError("Connect a Platform catalogue client before reopening discovery evidence")
         return await self.catalogue.read_retained(result_ref, cursor=cursor, limit=limit)
 
-    async def screen_assets(self, request: ScreenInput1 | ScreenInput2) -> AssetUniverseResult:
+    async def screen_assets(self, request: ScreenAssetsRequest) -> AssetUniverseResult:
         """Create/reuse a complete cohort, preserving its membership time basis.
 
         Carry the selected membership definition and qualifications into the

@@ -805,6 +805,177 @@ class AssetPredicate(DiscoveryModel):
     index_membership_mode: IndexMembershipMode | None = None
 
 
+class AttributeScreenPredicate(DiscoveryModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    ids: list[StrictStr] | None = None
+    asset_class: list[StrictStr] | None = None
+    exchange: list[StrictStr] | None = None
+    country: list[StrictStr] | None = None
+    sector: list[StrictStr] | None = None
+    industry: list[StrictStr] | None = None
+    category: list[StrictStr] | None = None
+    security_type: list[StrictStr] | None = None
+    is_actively_trading: StrictBool | None = None
+    base_currency: list[StrictStr] | None = None
+    quote_currency: list[StrictStr] | None = None
+    ipo_after: StrictStr | None = None
+    ipo_before: StrictStr | None = None
+    delisted_after: StrictStr | None = None
+    delisted_before: StrictStr | None = None
+    ipo_shares_min: StrictStr | None = Field(
+        default=None,
+        description='Decimal integer text preserves the complete int64 domain over JSON.',
+    )
+    ipo_shares_max: StrictStr | None = None
+    ipo_market_cap_min: StrictFloat | None = None
+    ipo_market_cap_max: StrictFloat | None = None
+    ipo_price_min: StrictFloat | None = None
+    ipo_price_max: StrictFloat | None = None
+    max_assets: StrictInt | None = None
+    order_by: Literal['IdAsc'] | None = None
+    all_of: list[AttributeScreenPredicate] | None = None
+    any_of: list[AttributeScreenPredicate] | None = None
+    not_: AttributeScreenPredicate | None = Field(default=None, alias='not')
+
+
+class CurrentIndexId(StrEnum):
+    SP500 = 'SP500'
+    NASDAQ100 = 'NASDAQ100'
+    SP400 = 'SP400'
+    SP600 = 'SP600'
+    SP1500 = 'SP1500'
+    SP500_EQWT = 'SP500_EQWT'
+    RUSSELL1000 = 'RUSSELL1000'
+    RUSSELL2000 = 'RUSSELL2000'
+    RUSSELL3000 = 'RUSSELL3000'
+    RUSSELL_MIDCAP = 'RUSSELL_MIDCAP'
+    NASDAQ_COMPOSITE = 'NASDAQ_COMPOSITE'
+    US_TOTAL_MARKET = 'US_TOTAL_MARKET'
+    SP500_GROWTH = 'SP500_GROWTH'
+    SP500_VALUE = 'SP500_VALUE'
+    R1000_GROWTH = 'R1000_GROWTH'
+    R1000_VALUE = 'R1000_VALUE'
+    R2000_GROWTH = 'R2000_GROWTH'
+    R2000_VALUE = 'R2000_VALUE'
+    SP400_GROWTH = 'SP400_GROWTH'
+    SP600_VALUE = 'SP600_VALUE'
+    SP500_TECH = 'SP500_TECH'
+    SP500_FINANCIALS = 'SP500_FINANCIALS'
+    SP500_HEALTHCARE = 'SP500_HEALTHCARE'
+    SP500_DISCRETIONARY = 'SP500_DISCRETIONARY'
+    SP500_STAPLES = 'SP500_STAPLES'
+    SP500_ENERGY = 'SP500_ENERGY'
+    SP500_INDUSTRIALS = 'SP500_INDUSTRIALS'
+    SP500_MATERIALS = 'SP500_MATERIALS'
+    SP500_REALESTATE = 'SP500_REALESTATE'
+    SP500_UTILITIES = 'SP500_UTILITIES'
+    SP500_COMM_SERVICES = 'SP500_COMM_SERVICES'
+    SEMICONDUCTORS = 'SEMICONDUCTORS'
+    BIOTECH = 'BIOTECH'
+    STOXX600 = 'STOXX600'
+    EUROSTOXX50 = 'EUROSTOXX50'
+    FTSE100 = 'FTSE100'
+    DAX40 = 'DAX40'
+    CAC40 = 'CAC40'
+    SMI20 = 'SMI20'
+    AEX25 = 'AEX25'
+    FTSEMIB40 = 'FTSEMIB40'
+    NIKKEI225 = 'NIKKEI225'
+    KOSPI200 = 'KOSPI200'
+    ASX200 = 'ASX200'
+    MSCI_CHINA = 'MSCI_CHINA'
+    MSCI_JAPAN = 'MSCI_JAPAN'
+    MSCI_INDIA = 'MSCI_INDIA'
+    MSCI_WORLD = 'MSCI_WORLD'
+    MSCI_ACWI = 'MSCI_ACWI'
+    MSCI_EAFE = 'MSCI_EAFE'
+    MSCI_EM = 'MSCI_EM'
+    FTSE_DEV_EXUS = 'FTSE_DEV_EXUS'
+    SPTSX60 = 'SPTSX60'
+    TSX_COMPOSITE = 'TSX_COMPOSITE'
+    DOWJONES30 = 'DOWJONES30'
+
+
+class CurrentIndexPredicate(DiscoveryModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    ids: list[StrictStr] | None = None
+    asset_class: list[StrictStr] | None = None
+    exchange: list[StrictStr] | None = None
+    country: list[StrictStr] | None = None
+    sector: list[StrictStr] | None = None
+    industry: list[StrictStr] | None = None
+    category: list[StrictStr] | None = None
+    security_type: list[StrictStr] | None = None
+    is_actively_trading: StrictBool | None = None
+    base_currency: list[StrictStr] | None = None
+    quote_currency: list[StrictStr] | None = None
+    ipo_after: StrictStr | None = None
+    ipo_before: StrictStr | None = None
+    delisted_after: StrictStr | None = None
+    delisted_before: StrictStr | None = None
+    ipo_shares_min: StrictStr | None = Field(
+        default=None,
+        description='Decimal integer text preserves the complete int64 domain over JSON.',
+    )
+    ipo_shares_max: StrictStr | None = None
+    ipo_market_cap_min: StrictFloat | None = None
+    ipo_market_cap_max: StrictFloat | None = None
+    ipo_price_min: StrictFloat | None = None
+    ipo_price_max: StrictFloat | None = None
+    max_assets: StrictInt | None = None
+    order_by: Literal['IdAsc'] | None = None
+    index: list[CurrentIndexId] | None = None
+    all_of: list[CurrentIndexPredicate] | None = None
+    any_of: list[CurrentIndexPredicate] | None = None
+    not_: CurrentIndexPredicate | None = Field(default=None, alias='not')
+
+
+class HistoricalIndexId(StrEnum):
+    SP500 = 'SP500'
+    NASDAQ100 = 'NASDAQ100'
+    DOWJONES30 = 'DOWJONES30'
+
+
+class HistoricalIndexPredicate(DiscoveryModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    ids: list[StrictStr] | None = None
+    asset_class: list[StrictStr] | None = None
+    exchange: list[StrictStr] | None = None
+    country: list[StrictStr] | None = None
+    sector: list[StrictStr] | None = None
+    industry: list[StrictStr] | None = None
+    category: list[StrictStr] | None = None
+    security_type: list[StrictStr] | None = None
+    is_actively_trading: StrictBool | None = None
+    base_currency: list[StrictStr] | None = None
+    quote_currency: list[StrictStr] | None = None
+    ipo_after: StrictStr | None = None
+    ipo_before: StrictStr | None = None
+    delisted_after: StrictStr | None = None
+    delisted_before: StrictStr | None = None
+    ipo_shares_min: StrictStr | None = Field(
+        default=None,
+        description='Decimal integer text preserves the complete int64 domain over JSON.',
+    )
+    ipo_shares_max: StrictStr | None = None
+    ipo_market_cap_min: StrictFloat | None = None
+    ipo_market_cap_max: StrictFloat | None = None
+    ipo_price_min: StrictFloat | None = None
+    ipo_price_max: StrictFloat | None = None
+    max_assets: StrictInt | None = None
+    order_by: Literal['IdAsc'] | None = None
+    index: list[HistoricalIndexId] | None = None
+    all_of: list[HistoricalIndexPredicate] | None = None
+    any_of: list[HistoricalIndexPredicate] | None = None
+    not_: HistoricalIndexPredicate | None = Field(default=None, alias='not')
+
+
 class Status1(StrEnum):
     ready = 'ready'
     no_match = 'no_match'
@@ -1143,6 +1314,91 @@ class ScreenInput1(DiscoveryModel):
     kind: Literal['screen']
 
 
+class AttributeScreenInput(DiscoveryModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    current_cap_min_exclusive: StrictFloat | None = None
+    current_cap_max_exclusive: StrictFloat | None = None
+    kind: Literal['screen']
+    screen: AttributeScreenPredicate
+    membership_window: MembershipWindow | None = None
+
+
+class CurrentIndexRoot(DiscoveryModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    ids: list[StrictStr] | None = None
+    asset_class: list[StrictStr] | None = None
+    exchange: list[StrictStr] | None = None
+    country: list[StrictStr] | None = None
+    sector: list[StrictStr] | None = None
+    industry: list[StrictStr] | None = None
+    category: list[StrictStr] | None = None
+    security_type: list[StrictStr] | None = None
+    is_actively_trading: StrictBool | None = None
+    base_currency: list[StrictStr] | None = None
+    quote_currency: list[StrictStr] | None = None
+    ipo_after: StrictStr | None = None
+    ipo_before: StrictStr | None = None
+    delisted_after: StrictStr | None = None
+    delisted_before: StrictStr | None = None
+    ipo_shares_min: StrictStr | None = Field(
+        default=None,
+        description='Decimal integer text preserves the complete int64 domain over JSON.',
+    )
+    ipo_shares_max: StrictStr | None = None
+    ipo_market_cap_min: StrictFloat | None = None
+    ipo_market_cap_max: StrictFloat | None = None
+    ipo_price_min: StrictFloat | None = None
+    ipo_price_max: StrictFloat | None = None
+    max_assets: StrictInt | None = None
+    order_by: Literal['IdAsc'] | None = None
+    index: list[CurrentIndexId] | None = None
+    all_of: list[CurrentIndexPredicate] | None = None
+    any_of: list[CurrentIndexPredicate] | None = None
+    not_: CurrentIndexPredicate | None = Field(default=None, alias='not')
+    index_membership_mode: Literal['CurrentSnapshot']
+
+
+class HistoricalIndexRoot(DiscoveryModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    ids: list[StrictStr] | None = None
+    asset_class: list[StrictStr] | None = None
+    exchange: list[StrictStr] | None = None
+    country: list[StrictStr] | None = None
+    sector: list[StrictStr] | None = None
+    industry: list[StrictStr] | None = None
+    category: list[StrictStr] | None = None
+    security_type: list[StrictStr] | None = None
+    is_actively_trading: StrictBool | None = None
+    base_currency: list[StrictStr] | None = None
+    quote_currency: list[StrictStr] | None = None
+    ipo_after: StrictStr | None = None
+    ipo_before: StrictStr | None = None
+    delisted_after: StrictStr | None = None
+    delisted_before: StrictStr | None = None
+    ipo_shares_min: StrictStr | None = Field(
+        default=None,
+        description='Decimal integer text preserves the complete int64 domain over JSON.',
+    )
+    ipo_shares_max: StrictStr | None = None
+    ipo_market_cap_min: StrictFloat | None = None
+    ipo_market_cap_max: StrictFloat | None = None
+    ipo_price_min: StrictFloat | None = None
+    ipo_price_max: StrictFloat | None = None
+    max_assets: StrictInt | None = None
+    order_by: Literal['IdAsc'] | None = None
+    index: list[HistoricalIndexId] | None = None
+    all_of: list[HistoricalIndexPredicate] | None = None
+    any_of: list[HistoricalIndexPredicate] | None = None
+    not_: HistoricalIndexPredicate | None = Field(default=None, alias='not')
+    index_membership_mode: Literal['PointInTime']
+
+
 class AssetUniverseResult(DiscoveryModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -1225,6 +1481,27 @@ class SelectedInputs(DiscoveryModel):
     saved: list[PrivateSource]
 
 
+class CurrentIndexScreenInput(DiscoveryModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    current_cap_min_exclusive: StrictFloat | None = None
+    current_cap_max_exclusive: StrictFloat | None = None
+    kind: Literal['screen']
+    screen: CurrentIndexRoot
+
+
+class HistoricalIndexScreenInput(DiscoveryModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    current_cap_min_exclusive: StrictFloat | None = None
+    current_cap_max_exclusive: StrictFloat | None = None
+    kind: Literal['screen']
+    screen: HistoricalIndexRoot
+    membership_window: MembershipWindow
+
+
 class DiscoveryInput(DiscoveryModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -1244,6 +1521,9 @@ class PublicDiscoveryProtocol(DiscoveryModel):
     selection: SelectedInputs
     details: DiscoveryDetails
     screen_request: ScreenInput1 | ScreenInput2
+    catalogue_screen_request: (
+        AttributeScreenInput | CurrentIndexScreenInput | HistoricalIndexScreenInput
+    )
     screen_response: AssetUniverseResult
     universe_page_request: UniversePageRequest
     universe_page: UniversePage
@@ -1259,3 +1539,6 @@ class Model(RootModel[PublicDiscoveryProtocol]):
 
 Json.model_rebuild()
 AssetPredicate.model_rebuild()
+AttributeScreenPredicate.model_rebuild()
+CurrentIndexPredicate.model_rebuild()
+HistoricalIndexPredicate.model_rebuild()

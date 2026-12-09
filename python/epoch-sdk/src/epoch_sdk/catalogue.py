@@ -7,13 +7,13 @@ from urllib.parse import quote, urlencode, urlsplit
 import httpx
 from pydantic import TypeAdapter
 from stratifyx.types import AssetScreen as NativeAssetScreen
-from .catalogue_types import CatalogueRequest, CatalogueResult, SavedInventory
+from .catalogue_types import CatalogueRequest, CatalogueResult, SavedInventory, ScreenAssetsRequest
 from .legacy_discovery_types import DiscoveryStoredQueryResponse
 
 from .credentials import BearerAuth, Token
 from .discovery_types import (DiscoveryInput, DiscoveryQuery, DiscoveryResult, SelectedInputs, DiscoveryDetails,
-                              ScreenInput1, ScreenInput2, AssetUniverseResult, UniversePageRequest, UniversePage, AssetLookupResult, UniverseBinding, AssetPredicate)
-_SCREEN = TypeAdapter(ScreenInput1 | ScreenInput2)
+                              AssetUniverseResult, UniversePageRequest, UniversePage, AssetLookupResult, UniverseBinding, AssetPredicate)
+_SCREEN = TypeAdapter(ScreenAssetsRequest)
 
 
 def native_universe_screen(binding: UniverseBinding) -> NativeAssetScreen:
@@ -139,7 +139,7 @@ class CatalogueClient:
         content = await self._request("GET", "/api/v1/files/datasets?" + urlencode(parameters), None, 16_777_216)
         return SavedInventory.model_validate_json(content)
 
-    async def screen_assets(self, request: ScreenInput1 | ScreenInput2 | dict) -> AssetUniverseResult:
+    async def screen_assets(self, request: ScreenAssetsRequest | dict) -> AssetUniverseResult:
         value = _SCREEN.validate_python(request)
         content = await self._request("POST", "/api/v1/discovery/assets/screen",
                                       _SCREEN.dump_python(value, mode="json", by_alias=True, exclude_none=True), 40_000)

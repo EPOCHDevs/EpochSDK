@@ -20,6 +20,9 @@
         "screen_request": {
           "$ref": "#/definitions/ScreenInput"
         },
+        "catalogue_screen_request": {
+          "$ref": "#/definitions/CatalogueScreenInput"
+        },
         "screen_response": {
           "$ref": "#/definitions/AssetUniverseResult"
         },
@@ -48,6 +51,7 @@
         "selection",
         "details",
         "screen_request",
+        "catalogue_screen_request",
         "screen_response",
         "universe_page_request",
         "universe_page",
@@ -2324,6 +2328,837 @@
             "CurrentSnapshot",
             "PointInTime"
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "CatalogueScreenInput": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/AttributeScreenInput"
+        },
+        {
+          "$ref": "#/definitions/CurrentIndexScreenInput"
+        },
+        {
+          "$ref": "#/definitions/HistoricalIndexScreenInput"
+        }
+      ]
+    },
+    "AttributeScreenInput": {
+      "type": "object",
+      "properties": {
+        "current_cap_min_exclusive": {
+          "type": "number"
+        },
+        "current_cap_max_exclusive": {
+          "type": "number"
+        },
+        "kind": {
+          "type": "string",
+          "const": "screen"
+        },
+        "screen": {
+          "$ref": "#/definitions/AttributeScreenPredicate"
+        },
+        "membership_window": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "screen"
+      ],
+      "additionalProperties": false
+    },
+    "AttributeScreenPredicate": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "asset_class": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exchange": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "country": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sector": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "industry": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "category": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "security_type": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "is_actively_trading": {
+          "type": "boolean"
+        },
+        "base_currency": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quote_currency": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ipo_after": {
+          "type": "string"
+        },
+        "ipo_before": {
+          "type": "string"
+        },
+        "delisted_after": {
+          "type": "string"
+        },
+        "delisted_before": {
+          "type": "string"
+        },
+        "ipo_shares_min": {
+          "type": "string",
+          "description": "Decimal integer text preserves the complete int64 domain over JSON."
+        },
+        "ipo_shares_max": {
+          "type": "string"
+        },
+        "ipo_market_cap_min": {
+          "type": "number"
+        },
+        "ipo_market_cap_max": {
+          "type": "number"
+        },
+        "ipo_price_min": {
+          "type": "number"
+        },
+        "ipo_price_max": {
+          "type": "number"
+        },
+        "max_assets": {
+          "$ref": "#/definitions/Integer"
+        },
+        "order_by": {
+          "type": "string",
+          "const": "IdAsc"
+        },
+        "all_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AttributeScreenPredicate"
+          }
+        },
+        "any_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AttributeScreenPredicate"
+          }
+        },
+        "not": {
+          "$ref": "#/definitions/AttributeScreenPredicate"
+        }
+      },
+      "additionalProperties": false
+    },
+    "CurrentIndexScreenInput": {
+      "type": "object",
+      "properties": {
+        "current_cap_min_exclusive": {
+          "type": "number"
+        },
+        "current_cap_max_exclusive": {
+          "type": "number"
+        },
+        "kind": {
+          "type": "string",
+          "const": "screen"
+        },
+        "screen": {
+          "$ref": "#/definitions/CurrentIndexRoot"
+        }
+      },
+      "required": [
+        "kind",
+        "screen"
+      ],
+      "additionalProperties": false
+    },
+    "CurrentIndexRoot": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "asset_class": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exchange": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "country": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sector": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "industry": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "category": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "security_type": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "is_actively_trading": {
+          "type": "boolean"
+        },
+        "base_currency": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quote_currency": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ipo_after": {
+          "type": "string"
+        },
+        "ipo_before": {
+          "type": "string"
+        },
+        "delisted_after": {
+          "type": "string"
+        },
+        "delisted_before": {
+          "type": "string"
+        },
+        "ipo_shares_min": {
+          "type": "string",
+          "description": "Decimal integer text preserves the complete int64 domain over JSON."
+        },
+        "ipo_shares_max": {
+          "type": "string"
+        },
+        "ipo_market_cap_min": {
+          "type": "number"
+        },
+        "ipo_market_cap_max": {
+          "type": "number"
+        },
+        "ipo_price_min": {
+          "type": "number"
+        },
+        "ipo_price_max": {
+          "type": "number"
+        },
+        "max_assets": {
+          "$ref": "#/definitions/Integer"
+        },
+        "order_by": {
+          "type": "string",
+          "const": "IdAsc"
+        },
+        "index": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CurrentIndexId"
+          }
+        },
+        "all_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CurrentIndexPredicate"
+          }
+        },
+        "any_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CurrentIndexPredicate"
+          }
+        },
+        "not": {
+          "$ref": "#/definitions/CurrentIndexPredicate"
+        },
+        "index_membership_mode": {
+          "type": "string",
+          "const": "CurrentSnapshot"
+        }
+      },
+      "required": [
+        "index_membership_mode"
+      ],
+      "additionalProperties": false
+    },
+    "CurrentIndexId": {
+      "type": "string",
+      "enum": [
+        "SP500",
+        "NASDAQ100",
+        "SP400",
+        "SP600",
+        "SP1500",
+        "SP500_EQWT",
+        "RUSSELL1000",
+        "RUSSELL2000",
+        "RUSSELL3000",
+        "RUSSELL_MIDCAP",
+        "NASDAQ_COMPOSITE",
+        "US_TOTAL_MARKET",
+        "SP500_GROWTH",
+        "SP500_VALUE",
+        "R1000_GROWTH",
+        "R1000_VALUE",
+        "R2000_GROWTH",
+        "R2000_VALUE",
+        "SP400_GROWTH",
+        "SP600_VALUE",
+        "SP500_TECH",
+        "SP500_FINANCIALS",
+        "SP500_HEALTHCARE",
+        "SP500_DISCRETIONARY",
+        "SP500_STAPLES",
+        "SP500_ENERGY",
+        "SP500_INDUSTRIALS",
+        "SP500_MATERIALS",
+        "SP500_REALESTATE",
+        "SP500_UTILITIES",
+        "SP500_COMM_SERVICES",
+        "SEMICONDUCTORS",
+        "BIOTECH",
+        "STOXX600",
+        "EUROSTOXX50",
+        "FTSE100",
+        "DAX40",
+        "CAC40",
+        "SMI20",
+        "AEX25",
+        "FTSEMIB40",
+        "NIKKEI225",
+        "KOSPI200",
+        "ASX200",
+        "MSCI_CHINA",
+        "MSCI_JAPAN",
+        "MSCI_INDIA",
+        "MSCI_WORLD",
+        "MSCI_ACWI",
+        "MSCI_EAFE",
+        "MSCI_EM",
+        "FTSE_DEV_EXUS",
+        "SPTSX60",
+        "TSX_COMPOSITE",
+        "DOWJONES30"
+      ]
+    },
+    "CurrentIndexPredicate": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "asset_class": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exchange": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "country": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sector": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "industry": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "category": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "security_type": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "is_actively_trading": {
+          "type": "boolean"
+        },
+        "base_currency": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quote_currency": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ipo_after": {
+          "type": "string"
+        },
+        "ipo_before": {
+          "type": "string"
+        },
+        "delisted_after": {
+          "type": "string"
+        },
+        "delisted_before": {
+          "type": "string"
+        },
+        "ipo_shares_min": {
+          "type": "string",
+          "description": "Decimal integer text preserves the complete int64 domain over JSON."
+        },
+        "ipo_shares_max": {
+          "type": "string"
+        },
+        "ipo_market_cap_min": {
+          "type": "number"
+        },
+        "ipo_market_cap_max": {
+          "type": "number"
+        },
+        "ipo_price_min": {
+          "type": "number"
+        },
+        "ipo_price_max": {
+          "type": "number"
+        },
+        "max_assets": {
+          "$ref": "#/definitions/Integer"
+        },
+        "order_by": {
+          "type": "string",
+          "const": "IdAsc"
+        },
+        "index": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CurrentIndexId"
+          }
+        },
+        "all_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CurrentIndexPredicate"
+          }
+        },
+        "any_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CurrentIndexPredicate"
+          }
+        },
+        "not": {
+          "$ref": "#/definitions/CurrentIndexPredicate"
+        }
+      },
+      "additionalProperties": false
+    },
+    "HistoricalIndexScreenInput": {
+      "type": "object",
+      "properties": {
+        "current_cap_min_exclusive": {
+          "type": "number"
+        },
+        "current_cap_max_exclusive": {
+          "type": "number"
+        },
+        "kind": {
+          "type": "string",
+          "const": "screen"
+        },
+        "screen": {
+          "$ref": "#/definitions/HistoricalIndexRoot"
+        },
+        "membership_window": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "screen",
+        "membership_window"
+      ],
+      "additionalProperties": false
+    },
+    "HistoricalIndexRoot": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "asset_class": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exchange": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "country": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sector": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "industry": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "category": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "security_type": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "is_actively_trading": {
+          "type": "boolean"
+        },
+        "base_currency": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quote_currency": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ipo_after": {
+          "type": "string"
+        },
+        "ipo_before": {
+          "type": "string"
+        },
+        "delisted_after": {
+          "type": "string"
+        },
+        "delisted_before": {
+          "type": "string"
+        },
+        "ipo_shares_min": {
+          "type": "string",
+          "description": "Decimal integer text preserves the complete int64 domain over JSON."
+        },
+        "ipo_shares_max": {
+          "type": "string"
+        },
+        "ipo_market_cap_min": {
+          "type": "number"
+        },
+        "ipo_market_cap_max": {
+          "type": "number"
+        },
+        "ipo_price_min": {
+          "type": "number"
+        },
+        "ipo_price_max": {
+          "type": "number"
+        },
+        "max_assets": {
+          "$ref": "#/definitions/Integer"
+        },
+        "order_by": {
+          "type": "string",
+          "const": "IdAsc"
+        },
+        "index": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/HistoricalIndexId"
+          }
+        },
+        "all_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/HistoricalIndexPredicate"
+          }
+        },
+        "any_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/HistoricalIndexPredicate"
+          }
+        },
+        "not": {
+          "$ref": "#/definitions/HistoricalIndexPredicate"
+        },
+        "index_membership_mode": {
+          "type": "string",
+          "const": "PointInTime"
+        }
+      },
+      "required": [
+        "index_membership_mode"
+      ],
+      "additionalProperties": false
+    },
+    "HistoricalIndexId": {
+      "type": "string",
+      "enum": [
+        "SP500",
+        "NASDAQ100",
+        "DOWJONES30"
+      ]
+    },
+    "HistoricalIndexPredicate": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "asset_class": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exchange": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "country": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sector": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "industry": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "category": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "security_type": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "is_actively_trading": {
+          "type": "boolean"
+        },
+        "base_currency": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quote_currency": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ipo_after": {
+          "type": "string"
+        },
+        "ipo_before": {
+          "type": "string"
+        },
+        "delisted_after": {
+          "type": "string"
+        },
+        "delisted_before": {
+          "type": "string"
+        },
+        "ipo_shares_min": {
+          "type": "string",
+          "description": "Decimal integer text preserves the complete int64 domain over JSON."
+        },
+        "ipo_shares_max": {
+          "type": "string"
+        },
+        "ipo_market_cap_min": {
+          "type": "number"
+        },
+        "ipo_market_cap_max": {
+          "type": "number"
+        },
+        "ipo_price_min": {
+          "type": "number"
+        },
+        "ipo_price_max": {
+          "type": "number"
+        },
+        "max_assets": {
+          "$ref": "#/definitions/Integer"
+        },
+        "order_by": {
+          "type": "string",
+          "const": "IdAsc"
+        },
+        "index": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/HistoricalIndexId"
+          }
+        },
+        "all_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/HistoricalIndexPredicate"
+          }
+        },
+        "any_of": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/HistoricalIndexPredicate"
+          }
+        },
+        "not": {
+          "$ref": "#/definitions/HistoricalIndexPredicate"
         }
       },
       "additionalProperties": false

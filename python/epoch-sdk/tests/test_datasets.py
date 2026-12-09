@@ -5,11 +5,12 @@ from copy import deepcopy
 from pathlib import Path
 import httpx
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 from stratifyx import AsyncStratifyX
 from stratifyx.core.api_error import ApiError
 from epoch_sdk.datasets import DatasetClient
 from epoch_sdk.catalogue import CatalogueClient, CatalogueHTTPError
+from epoch_sdk.catalogue_types import CatalogueScreenRequest
 from epoch_sdk.discovery_types import AssetPredicate, DiscoveryQuery, ScreenInput1
 FIXTURES=Path(__file__).parent/'fixtures/dataset_search'
 QUERY={"id":"company","query":"Apple","mode":"discover"}
@@ -123,6 +124,66 @@ def test_screen_keeps_the_complete_native_membership_definition(typed_negation):
             assert result.model_dump(mode='json',by_alias=True,exclude_unset=True)==native
         assert len(calls)==1
     asyncio.run(run())
+
+
+def test_typed_catalogue_screen_validates_index_choices_by_mode():
+    requests = TypeAdapter(CatalogueScreenRequest)
+    def current(name):
+        return {"kind": "screen", "screen": {"index": [name], "index_membership_mode": "CurrentSnapshot"}}
+
+    def historical(name):
+        return {
+            "kind": "screen",
+            "screen": {"all_of": [{"index": [name]}], "index_membership_mode": "PointInTime"},
+            "membership_window": {"from": "2024-01-01", "to": "2025-12-31"},
+        }
+
+    for body in (current("DOWJONES30"), current("RUSSELL1000"), historical("DOWJONES30")):
+        request = requests.validate_python(body)
+        assert request.model_dump(mode="json", by_alias=True, exclude_none=True) == body
+
+    for body in (
+        current("Dow 30"), current("DJIA30"), historical("RUSSELL1000"),
+        {"kind": "screen", "screen": historical("DOWJONES30")["screen"]},
+        {"kind": "screen", "screen": {"any_of": [{"index": ["DOWJONES30"]}]}},
+    ):
+        with pytest.raises(ValidationError):
+            requests.validate_python(body)
+
+
+def test_typed_dow_screen_reaches_the_existing_platform_route():
+    async def run():
+        captured = []
+        native = {
+            "format": "epoch-universe-v1", "universe_ref": "universe:" + "a" * 64,
+            "generation": "v1", "created_at": "2026-11-17T00:00:00Z", "status": "ready",
+            "asset_count": 1, "matched": 1,
+            "definition": {"screen": {"index": ["DJIA30"], "index_membership_mode": "CurrentSnapshot"}},
+            "selection": {
+                "selection_semantics": "StaticCatalog", "requires_point_in_time_gate": False,
+                "point_in_time_indexes": [],
+            },
+            "sample": [], "facets": {}, "excluded_count": 0, "exclusions": [],
+        }
+        def respond(message):
+            assert message.url.path == "/api/v1/discovery/assets/screen"
+            captured.append(json.loads(message.content))
+            return httpx.Response(200, json=native)
+
+        body = {
+            "kind": "screen",
+            "screen": {"index": ["DOWJONES30"], "index_membership_mode": "CurrentSnapshot"},
+        }
+        request = TypeAdapter(CatalogueScreenRequest).validate_python(body)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            client = DatasetClient()
+            client.catalogue = CatalogueClient("https://platform.invalid", "fixture", http=http)
+            assert (await client.screen_assets(request)).asset_count == 1
+            assert (await client.catalogue.screen_assets(request)).asset_count == 1
+        assert captured == [body, body]
+
+    asyncio.run(run())
+
 
 def test_application_convenience_client_dispatches_search_to_platform_only():
     async def run():
