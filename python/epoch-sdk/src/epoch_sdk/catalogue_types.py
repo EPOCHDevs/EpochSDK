@@ -5,7 +5,7 @@ leaves describe executable source capabilities; no native search API is needed.
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, TypeAlias
 
 from pydantic import Field, StrictBool, StrictInt, StrictStr
 from stratifyx.types import (
@@ -21,7 +21,20 @@ from stratifyx.types import (
 )
 
 from .discovery_model import DiscoveryModel
+from .discovery_types import (
+    AttributeScreenInput,
+    CurrentIndexScreenInput,
+    HistoricalIndexScreenInput,
+    ScreenInput1,
+    ScreenInput2,
+)
 from .files_api.types import SavedDataset
+
+
+CatalogueScreenRequest: TypeAlias = (
+    AttributeScreenInput | CurrentIndexScreenInput | HistoricalIndexScreenInput | ScreenInput2
+)
+ScreenAssetsRequest: TypeAlias = CatalogueScreenRequest | ScreenInput1
 
 
 class CatalogueRequest(DiscoveryModel):
