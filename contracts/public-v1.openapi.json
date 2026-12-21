@@ -4979,7 +4979,7 @@
           "nullable": {
             "type": "boolean",
             "title": "Nullable",
-            "default": false
+            "default": true
           }
         },
         "additionalProperties": false,

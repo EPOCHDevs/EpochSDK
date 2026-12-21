@@ -10,6 +10,7 @@ from epoch_sdk.output_validation import (
     JsonValueOutput,
     TableValue,
     TextValue,
+    declarations_match,
     validate_outputs,
 )
 
@@ -88,6 +89,27 @@ def test_nullable_values_and_empty_tables_are_valid() -> None:
     for rows in [[], [[None]]]:
         value = TableValue(name="sales", type="table", schema=declaration.columns, rows=rows)
         assert validate_outputs([declaration], [value]) == [value]
+
+
+def test_omitted_nullability_accepts_nulls_and_historical_nonnullable_results() -> None:
+    declaration = TableOutputRequest.model_validate({
+        "name": "sales", "type": "table", "schema": [{"name": "value", "type": "float64"}],
+    })
+    assert declaration.columns[0].nullable
+    value = TableValue(name="sales", type="table", schema=declaration.columns, rows=[[None]])
+    assert validate_outputs([declaration], [value]) == [value]
+    historical = TableOutputRequest.model_validate({
+        "name": "sales", "type": "table",
+        "schema": [{"name": "value", "type": "float64", "nullable": False}],
+    })
+    assert declarations_match([declaration], [historical])
+    assert not declarations_match([historical], [declaration])
+    old_value = TableValue(name="sales", type="table", schema=historical.columns, rows=[[1]])
+    assert validate_outputs([declaration], [old_value]) == [old_value]
+    with pytest.raises(EpochError):
+        validate_outputs([declaration], [old_value.model_copy(update={"rows": [[None]]})])
+    with pytest.raises(EpochError):
+        validate_outputs([historical], [value])
 
 
 def test_all_named_outputs_are_required_and_return_in_declaration_order() -> None:

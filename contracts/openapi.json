@@ -136,7 +136,7 @@
             "type": "string"
           },
           "nullable": {
-            "default": false,
+            "default": true,
             "title": "Nullable",
             "type": "boolean"
           },
@@ -11755,6 +11755,10 @@
               "null"
             ]
           },
+          "minimum_gds_revision": {
+            "description": "Optional positive decimal GDS revision for an ordinary study. If the selected publication is too old or unavailable, admission returns 503 before claiming the operation ID. Retry the same request. An accepted run compiles and executes on the selected immutable publication.",
+            "type": "string"
+          },
           "operation_id": {
             "description": "Owner-scoped create-or-attach handle. Matching accepted inputs attach to the original operation; changed inputs return 409.",
             "maxLength": 128,
@@ -12723,19 +12727,64 @@
       "Native_ExecutionInputFieldView": {
         "additionalProperties": false,
         "properties": {
+          "allowed_values": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "arrow_type": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currency_field": {
+            "type": "string"
+          },
+          "declared_maximum": {
+            "type": "string"
+          },
+          "declared_minimum": {
+            "type": "string"
+          },
+          "denominator": {
             "type": "string"
           },
           "description": {
             "type": "string"
           },
+          "logical_kind": {
+            "type": "string"
+          },
           "name": {
+            "type": "string"
+          },
+          "null_meaning": {
             "type": "string"
           },
           "nullable": {
             "type": "boolean"
           },
+          "observed": {
+            "$ref": "#/components/schemas/Native_ExecutionInputObservedProfile"
+          },
           "reference": {
+            "type": "string"
+          },
+          "scale": {
+            "type": "string"
+          },
+          "time_role": {
+            "type": "string"
+          },
+          "time_zone": {
             "type": "string"
           },
           "unit": {
@@ -12753,6 +12802,52 @@
         "title": "epoch_stratifyx::server::ExecutionInputFieldView",
         "type": "object",
         "x-native-schema-name": "ExecutionInputFieldView"
+      },
+      "Native_ExecutionInputObservedProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "complete": {
+            "type": "boolean"
+          },
+          "maximum": {
+            "type": "string"
+          },
+          "minimum": {
+            "type": "string"
+          },
+          "null_count": {
+            "maximum": 18446744073709551615,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "outside_domain_count": {
+            "maximum": 18446744073709551615,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sampled_rows": {
+            "maximum": 18446744073709551615,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sampled_rows",
+          "null_count",
+          "complete"
+        ],
+        "title": "epoch_stratifyx::server::ExecutionInputObservedProfile",
+        "type": "object",
+        "x-native-schema-name": "ExecutionInputObservedProfile"
       },
       "Native_ExecutionInputSelection": {
         "additionalProperties": false,
@@ -12895,6 +12990,18 @@
             "maximum": 18446744073709551615,
             "minimum": 0,
             "type": "integer"
+          },
+          "row_grain": {
+            "type": "string"
+          },
+          "row_key": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "source_alias": {
             "type": "string"
@@ -14194,7 +14301,7 @@
             "type": "string"
           },
           "nullable": {
-            "default": false,
+            "default": true,
             "title": "Nullable",
             "type": "boolean"
           },
@@ -18058,7 +18165,7 @@
             "type": "string"
           },
           "nullable": {
-            "default": false,
+            "default": true,
             "title": "Nullable",
             "type": "boolean"
           },
@@ -33254,6 +33361,7 @@
       "Native_ExecutionExtensionProvenance",
       "Native_ExecutionInputCatalogResponse",
       "Native_ExecutionInputFieldView",
+      "Native_ExecutionInputObservedProfile",
       "Native_ExecutionInputSelection",
       "Native_ExecutionInputSourceView",
       "Native_ExecutionInputTableView",
@@ -33403,7 +33511,7 @@
       "Native_variant_bool_int64_t_double_string",
       "Native_variant_epoch_tune__RangeSpace__epoch_tune__ChoiceSpace"
     ],
-    "sha256": "d4506e642c9ef204c5e2d7956ac22fcadb5eb3a7054632e5f06f6ca57ee15882",
+    "sha256": "20550ad7bfd2db7b4e03dbf8e00bc6d405635636fcaecc2f4600bde65ea05fad",
     "source": "EpochBackend/stratifyx_openapi.json"
   },
   "x-epoch-platform-research-operations": {
@@ -33471,7 +33579,7 @@
       "Platform_TextValue",
       "Platform_UpdateResearch"
     ],
-    "sha256": "f0a3e986476f041088aa89acae26ebc7a43d0d5426dc31a56d21e97653cb2ad8",
+    "sha256": "3fabc33fc9a6f232ad5cf0becf262b098180ad91bf7521fa5c5c69ed0f9f7cb1",
     "source": "EpochPlatform/contracts/research.openapi.json"
   },
   "x-native-parameter-sha256": "caf22be0de27dc495082f87f578214e1a9e4739a4fc1a53b4bd02066d0c57e5c",

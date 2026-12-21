@@ -145,6 +145,20 @@ def test_changed_sources_and_inconsistent_page_metadata_fail(wrong_count, wrong_
     asyncio.run(scenario())
 
 
+def test_saved_table_page_preserves_historical_materialized_nullability():
+    async def scenario():
+        saved = example()
+        saved["content"]["outputs"][0]["schema"][1]["nullable"] = False
+        answer = SavedResearchResponse.model_validate(saved)
+        assert answer.content.declarations[0].columns[1].nullable is True
+        async with clients() as (sdk, _, _):
+            page = await read_response_table_page(sdk.backend, answer, "results", page_size=1)
+        assert page.columns[1].nullable is False
+        assert page.rows == [["A", "0"]]
+
+    asyncio.run(scenario())
+
+
 def test_legacy_inline_answers_page_without_a_native_table_read():
     async def scenario():
         saved = json.loads((ROOT / "contracts/research-response.example.json").read_text())

@@ -216,6 +216,28 @@ def _valid_cell(column: Column, value: Cell) -> bool:
         return False
 
 
+def columns_match(expected: list[Column], actual: list[Column]) -> bool:
+    """Compare declared columns, accepting a historical non-null result for omitted nullability."""
+    return len(expected) == len(actual) and all(
+        wanted.model_dump(exclude={"nullable"}) == returned.model_dump(exclude={"nullable"})
+        and ("nullable" not in wanted.model_fields_set or wanted.nullable == returned.nullable)
+        for wanted, returned in zip(expected, actual, strict=True)
+    )
+
+
+def declarations_match(expected: list[OutputRequest], actual: list[OutputRequest]) -> bool:
+    if len(expected) != len(actual):
+        return False
+    for wanted, returned in zip(expected, actual, strict=True):
+        if isinstance(wanted, TableOutputRequest) and isinstance(returned, TableOutputRequest):
+            if (wanted.model_dump(exclude={"columns"}) != returned.model_dump(exclude={"columns"})
+                    or not columns_match(wanted.columns, returned.columns)):
+                return False
+        elif wanted != returned:
+            return False
+    return True
+
+
 def validate_outputs(
     declarations: list[OutputRequest],
     values: list[OutputValue],
@@ -240,17 +262,14 @@ def validate_outputs(
     for name, declaration in expected.items():
         value = actual[name]
         if isinstance(declaration, TableOutputRequest) and isinstance(value, TableValue):
-            if [
-                column.model_dump(by_alias=True, exclude_none=True)
-                for column in declaration.columns
-            ] != [column.model_dump(by_alias=True, exclude_none=True) for column in value.columns]:
+            if not columns_match(declaration.columns, value.columns):
                 raise _fail(f"Output {name}: ordered columns and annotations differ.", execution_id)
             if value.source is not None and len(value.source.field_ids) != len(value.columns):
                 raise _fail(f"Output {name}: source fields differ from its columns.", execution_id)
             for index, row in enumerate(value.rows or []):
                 if len(row) != len(declaration.columns) or any(
                     not _valid_cell(column, cell)
-                    for column, cell in zip(declaration.columns, row, strict=False)
+                    for column, cell in zip(value.columns, row, strict=False)
                 ):
                     raise _fail(
                         f"Output {name}: row {index} violates its declared schema.", execution_id

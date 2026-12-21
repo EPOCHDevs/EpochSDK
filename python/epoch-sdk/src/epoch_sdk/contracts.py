@@ -105,7 +105,7 @@ class Column(Contract):
         default=None, description="Field meaning and calculation/time basis."
     )
     unit: str | None = None
-    nullable: bool = False
+    nullable: bool = True
 
 
 class NamedOutput(Contract):
