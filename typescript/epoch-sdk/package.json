@@ -61,6 +61,10 @@
     "./presentation-api/core/fetcher": {
       "types": "./presentation-api/core/fetcher/index.d.ts",
       "default": "./presentation-api/core/fetcher/index.js"
+    },
+    "./forward": {
+      "types": "./forward.d.ts",
+      "import": "./forward.js"
     }
   },
   "files": [
@@ -80,14 +84,16 @@
     "models-api/",
     "platform-presentations.openapi.json",
     "presentation-api/",
-    "platform-research.openapi.json"
+    "platform-research.openapi.json",
+    "platform-monitoring.openapi.json"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "generate:discovery": "node generate-discovery.mjs",
     "test:shares-types": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext --moduleResolution NodeNext test/types/shares-api.ts",
     "test:models-types": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext --moduleResolution NodeNext test/types/models-api.ts",
-    "test:presentation-types": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext --moduleResolution NodeNext test/types/presentation-api.ts"
+    "test:presentation-types": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext --moduleResolution NodeNext test/types/presentation-api.ts",
+    "test:forward-types": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext --moduleResolution NodeNext test/types/forward.ts"
   },
   "dependencies": {
     "ajv": "8.17.1",

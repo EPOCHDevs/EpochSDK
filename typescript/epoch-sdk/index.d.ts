@@ -76,3 +76,6 @@ export function parseRequest(value: unknown): NativeRunRequest
 export function requestToWire(value: NativeRunRequest): RunRequest
 export function responseToWire(value: SavedResponse): ResponseSchema.Raw
 export function validateResponse(value: SavedResponse): SavedResponse
+
+export { ForwardSessionClient, ForwardSessionHTTPError } from './forward.js'
+export type { CreateForwardSession, ForwardApproval, ForwardSession } from './forward.js'

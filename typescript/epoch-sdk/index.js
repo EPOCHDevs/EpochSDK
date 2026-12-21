@@ -95,3 +95,5 @@ export class EpochClient {
 
   ordinarySource(reference, signal, inferStudy = false) { return ordinarySource(this, reference, signal, inferStudy) }
 }
+
+export { ForwardSessionClient, ForwardSessionHTTPError } from './forward.js'

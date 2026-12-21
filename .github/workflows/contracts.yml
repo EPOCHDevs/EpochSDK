@@ -28,6 +28,7 @@ jobs:
       - run: python tools/generate_files_api.py --check
       - run: python tools/sync_platform_shares_contract.py --check
       - run: python tools/generate_shares_api.py --check
+      - run: python tools/check_platform_monitoring_contract.py
       - run: python tools/sync_platform_models_contract.py --check
       - run: python tools/generate_models_api.py --check
       - run: python tools/sync_platform_presentations_contract.py --check
@@ -56,7 +57,9 @@ jobs:
       # runs all Python and TypeScript tests with its exact generated packages.
       # These standalone clients need no private native package or credential.
       - run: npm install --ignore-scripts --package-lock=false --prefix typescript/epoch-sdk
-      - run: node --test typescript/epoch-sdk/test/{api,discovery-presentation,discovery,files,files-api,shares-api,models-api,presentation-api,identity}.test.mjs
+      - run: node --test typescript/epoch-sdk/test/{api,discovery-presentation,discovery,files,files-api,shares-api,models-api,presentation-api,identity,forward}.test.mjs
       - run: npm run --prefix typescript/epoch-sdk test:shares-types
+      - run: node typescript/epoch-sdk/generate-forward.mjs --check
+      - run: npm run --prefix typescript/epoch-sdk test:forward-types
       - run: npm run --prefix typescript/epoch-sdk test:models-types
       - run: npm run --prefix typescript/epoch-sdk test:presentation-types
