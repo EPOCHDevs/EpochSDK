@@ -1,0 +1,11 @@
+{
+  "repository": "EPOCHDevs/EpochPlatform",
+  "path": "contracts/monitoring.openapi.json",
+  "revision": "c883402ff3a6637ec00d0d0dc8bd3be05553ffaa",
+  "sha256": "97d43de73d4ccecd3353174c671bc3a6ccc7719276e06927690035efccebb68c",
+  "generated": {
+    "contracts/forward-wire.schema.json": "a3aa6c8000678d1cdc13c2867c3d5c7db800e9a30a33c6f90f1fd8eb363b4813",
+    "typescript/epoch-sdk/forward-wire.d.ts": "4f0714d42aad55a48d3c0c184ef5706df2ca83075a04ff64093a31ce7bdf56d8",
+    "python/epoch-sdk/src/epoch_sdk/forward_types.py": "b01ec00b2abe0bd900cbcea0f35fa0253c8793600ea661ac84f6f5e9ee787da7"
+  }
+}

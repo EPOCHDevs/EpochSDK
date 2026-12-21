@@ -1,0 +1,760 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ForwardWire",
+  "type": "object",
+  "properties": {
+    "CreateForwardSession": {
+      "$ref": "#/definitions/CreateForwardSession"
+    },
+    "ForwardSession": {
+      "$ref": "#/definitions/ForwardSession"
+    },
+    "ForwardApproval": {
+      "$ref": "#/definitions/ForwardApproval"
+    }
+  },
+  "definitions": {
+    "CreateForwardSession": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "options": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "const": "alert"
+                },
+                "approval": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "every_order",
+                            "new_trades",
+                            "none"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "level"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "const": "over_amount"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "starting_cash": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "venue": {
+                  "type": "object",
+                  "properties": {
+                    "gateway": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                    },
+                    "account": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                    },
+                    "venue_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                    },
+                    "secret_ref": {
+                      "type": "string",
+                      "pattern": "^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:\\d{12}:secret:[A-Za-z0-9/_+=.@-]+$"
+                    }
+                  },
+                  "required": [
+                    "gateway",
+                    "account",
+                    "venue_id",
+                    "secret_ref"
+                  ],
+                  "additionalProperties": false
+                },
+                "risk": {
+                  "type": "object",
+                  "properties": {
+                    "max_order_notional": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max_position": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max_bar_age_ms": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "dry_run": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "max_order_notional",
+                    "max_position",
+                    "max_bar_age_ms",
+                    "dry_run"
+                  ],
+                  "additionalProperties": false
+                },
+                "period": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "expanding",
+                            "fixed"
+                          ]
+                        },
+                        "start": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "start"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "rolling"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "mode",
+                "approval",
+                "starting_cash",
+                "period"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "paper",
+                    "live"
+                  ]
+                },
+                "approval": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "every_order",
+                            "new_trades",
+                            "none"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "level"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "const": "over_amount"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "starting_cash": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "venue": {
+                  "type": "object",
+                  "properties": {
+                    "gateway": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                    },
+                    "account": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                    },
+                    "venue_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                    },
+                    "secret_ref": {
+                      "type": "string",
+                      "pattern": "^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:\\d{12}:secret:[A-Za-z0-9/_+=.@-]+$"
+                    }
+                  },
+                  "required": [
+                    "gateway",
+                    "account",
+                    "venue_id",
+                    "secret_ref"
+                  ],
+                  "additionalProperties": false
+                },
+                "risk": {
+                  "type": "object",
+                  "properties": {
+                    "max_order_notional": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max_position": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max_bar_age_ms": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "dry_run": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "max_order_notional",
+                    "max_position",
+                    "max_bar_age_ms",
+                    "dry_run"
+                  ],
+                  "additionalProperties": false
+                },
+                "period": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "expanding",
+                        "fixed"
+                      ]
+                    },
+                    "start": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "start"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "mode",
+                "approval",
+                "starting_cash",
+                "venue",
+                "risk",
+                "period"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "operation_id",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "ForwardSession": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "monitor_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "options": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "const": "alert"
+                },
+                "approval": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "every_order",
+                            "new_trades",
+                            "none"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "level"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "const": "over_amount"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "starting_cash": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "venue": {
+                  "type": "object",
+                  "properties": {
+                    "gateway": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                    },
+                    "account": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                    },
+                    "venue_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                    },
+                    "secret_ref": {
+                      "type": "string",
+                      "pattern": "^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:\\d{12}:secret:[A-Za-z0-9/_+=.@-]+$"
+                    }
+                  },
+                  "required": [
+                    "gateway",
+                    "account",
+                    "venue_id",
+                    "secret_ref"
+                  ],
+                  "additionalProperties": false
+                },
+                "risk": {
+                  "type": "object",
+                  "properties": {
+                    "max_order_notional": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max_position": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max_bar_age_ms": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "dry_run": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "max_order_notional",
+                    "max_position",
+                    "max_bar_age_ms",
+                    "dry_run"
+                  ],
+                  "additionalProperties": false
+                },
+                "period": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "expanding",
+                            "fixed"
+                          ]
+                        },
+                        "start": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "start"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "rolling"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "mode",
+                "approval",
+                "starting_cash",
+                "period"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "paper",
+                    "live"
+                  ]
+                },
+                "approval": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "every_order",
+                            "new_trades",
+                            "none"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "level"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "const": "over_amount"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "starting_cash": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "venue": {
+                  "type": "object",
+                  "properties": {
+                    "gateway": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                    },
+                    "account": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                    },
+                    "venue_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                    },
+                    "secret_ref": {
+                      "type": "string",
+                      "pattern": "^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:\\d{12}:secret:[A-Za-z0-9/_+=.@-]+$"
+                    }
+                  },
+                  "required": [
+                    "gateway",
+                    "account",
+                    "venue_id",
+                    "secret_ref"
+                  ],
+                  "additionalProperties": false
+                },
+                "risk": {
+                  "type": "object",
+                  "properties": {
+                    "max_order_notional": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max_position": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max_bar_age_ms": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "dry_run": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "max_order_notional",
+                    "max_position",
+                    "max_bar_age_ms",
+                    "dry_run"
+                  ],
+                  "additionalProperties": false
+                },
+                "period": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "expanding",
+                        "fixed"
+                      ]
+                    },
+                    "start": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "start"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "mode",
+                "approval",
+                "starting_cash",
+                "venue",
+                "risk",
+                "period"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "active",
+            "paused",
+            "stopped"
+          ]
+        },
+        "created_at": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "last_refresh": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "last_run": {
+          "type": "string"
+        },
+        "last_processed_bar_ns": {
+          "type": "string"
+        },
+        "book_sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "monitor_id",
+        "operation_id",
+        "options",
+        "state",
+        "created_at",
+        "last_refresh",
+        "last_run",
+        "last_processed_bar_ns",
+        "book_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "ForwardApproval": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "level": {
+              "type": "string",
+              "enum": [
+                "every_order",
+                "new_trades",
+                "none"
+              ]
+            }
+          },
+          "required": [
+            "level"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "level": {
+              "type": "string",
+              "const": "over_amount"
+            },
+            "amount": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "level",
+            "amount"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "additionalProperties": false
+}
