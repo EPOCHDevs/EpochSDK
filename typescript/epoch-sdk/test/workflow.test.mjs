@@ -537,3 +537,58 @@ test("completed research with omitted nullability accepts the exact saved histor
     else await assert.rejects(h.client.status("nullable-research"), /declarations differ/)
   }
 })
+
+test("an omitted saved declaration cannot relax the original explicit nullable column", async () => {
+  for (const [asked, saved, returned, valid] of [
+    [true, undefined, false, false],
+    [false, undefined, true, false],
+    [undefined, undefined, false, true],
+    [true, undefined, true, true],
+  ]) {
+    const h = harness()
+    await h.client.run(nullableRequest(asked), { operationId: "nullable-reconnect", wait: false })
+    h.finish()
+    h.state.response = nullableResponse(nullableRequest(saved), h.state.record.runtime.thread_id, returned, 5)
+    if (valid) assert.equal((await h.client.status("nullable-reconnect")).status, "succeeded")
+    else await assert.rejects(h.client.status("nullable-reconnect"), e => e.code === "OUTPUT_VALIDATION_FAILED")
+  }
+})
+
+test("source-backed mixed-nullability tables preserve annotations, field order and source identity", () => {
+  const req = { ...request(), outputs: [{
+    name: "measurements", type: "table",
+    schema: [
+      { name: "first", type: "float64", nullable: true, unit: "USD", description: "First value" },
+      { name: "second", type: "int64", nullable: false },
+      { name: "third", type: "string" },
+    ],
+  }] }
+  const wire = answer(req, "thread")
+  wire.primary_execution_id = "execution"
+  wire.study_id = "study"
+  wire.sources = [{ execution_id: "execution", native_request_id: "req_" + "a".repeat(32),
+    output_version: 1, output_sha256: "b".repeat(64) }]
+  const output = { name: "measurements", type: "table", schema: copy(req.outputs[0].schema),
+    source: { execution_id: "execution", table: "accepted", field_ids: ["f", "s", "t"], row_count: 3 } }
+  output.schema[2].nullable = false
+  wire.content.outputs = [output]
+  const parse = value => {
+    const { sources, ...nativeBody } = value
+    const parsed = native.serialization.ResearchResponseRecord.parseOrThrow(nativeBody)
+    return { ...parsed, sources: sources.map(source => ({ executionId: source.execution_id,
+      nativeRequestId: source.native_request_id, outputVersion: source.output_version, outputSha256: source.output_sha256 })) }
+  }
+  assert.deepEqual(responseToWire(validateResponse(parse(wire))), wire)
+  for (const alter of [
+    value => { value.schema[0].nullable = false },
+    value => { value.schema[0].unit = "EUR" },
+    value => { value.schema[0].description = "Changed" },
+    value => { value.schema.reverse() },
+    value => { value.source.execution_id = "foreign" },
+    value => { value.source.field_ids = ["f", "f", "t"] },
+  ]) {
+    const changed = copy(wire)
+    alter(changed.content.outputs[0])
+    assert.throws(() => validateResponse(parse(changed)), e => e.code === "OUTPUT_VALIDATION_FAILED")
+  }
+})

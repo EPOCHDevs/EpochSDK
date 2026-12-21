@@ -37,7 +37,7 @@ from .errors import EpochError
 from .extensions import ExecutionExtensionClient
 from .files import FileClient
 from .files_api.core.api_error import ApiError as FilesApiError
-from .output_validation import declarations_match
+from .output_validation import declarations_match, validate_outputs
 from .research_operations import (
     ExecutionAttachment,
     ResearchLaunch,
@@ -936,6 +936,10 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                 or not declarations_match(record.request.outputs, response.content.declarations)):
             raise EpochError(DomainError(code="OUTPUT_VALIDATION_FAILED", retryable=False,
                 message="The committed answer differs from the accepted research request."))
+        # Comparing only the saved declaration permits an omitted intermediate
+        # nullable field to erase an explicit caller constraint. Recheck the
+        # actual output columns and values against the admitted request too.
+        validate_outputs(record.request.outputs, response.content.outputs, execution_id=response.primary_execution_id)
         return response
 
     async def _completed(self, record: ResearchRecord) -> ResearchCompleted:

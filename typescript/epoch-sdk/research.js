@@ -168,9 +168,10 @@ async function completed(client, record, signal) {
   invariant(record.responseId && record.responseVersion !== undefined && record.runtime,
     "The research request has no pinned saved answer.")
   const response = await client.read(record.responseId, { version: record.responseVersion, signal })
+  const content = responseToWire(response).content
   invariant((response.researchRequestId ?? response.requestId) === record.requestId &&
     response.threadId === record.runtime.threadId &&
-    declarationsMatch(requestToWire(record.request).outputs, responseToWire(response).content.declarations),
+    declarationsMatch(requestToWire(record.request).outputs, content.declarations, content.outputs),
   "Saved answer identity, source or declarations differ from this research request.", "OUTPUT_VALIDATION_FAILED")
   let reusableStudy
   const executionId = record.sourceExecutionId ?? response.primaryExecutionId

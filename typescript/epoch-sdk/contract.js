@@ -63,14 +63,17 @@ function columnsMatch(expected, actual) {
   })
 }
 
-export function declarationsMatch(expected, actual) {
+export function declarationsMatch(expected, actual, outputs) {
   return expected.length === actual.length && expected.every((wanted, index) => {
     const returned = actual[index]
     if (wanted.type === "table" && returned.type === "table") {
       const { schema: wantedColumns, ...wantedMetadata } = wanted
       const { schema: returnedColumns, ...returnedMetadata } = returned
+      const output = outputs.find(value => value.name === wanted.name)
+      // An omitted saved declaration cannot erase an explicit caller constraint.
       return canonical(wantedMetadata) === canonical(returnedMetadata) &&
-        columnsMatch(wantedColumns, returnedColumns)
+        columnsMatch(wantedColumns, returnedColumns) &&
+        output?.type === "table" && columnsMatch(wantedColumns, output.schema)
     }
     const normalize = output => output.type === "text" ? { ...output, format: output.format ?? "plain" } : output
     return canonical(normalize(wanted)) === canonical(normalize(returned))

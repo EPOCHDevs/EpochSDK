@@ -415,3 +415,50 @@ def test_published_report_reopens_with_the_original_study_and_report_receipt():
             assert graph_calls == []
 
     asyncio.run(scenario())
+
+@pytest.mark.parametrize(
+    "asked,saved,returned,valid",
+    [
+        (True, None, False, False),
+        (False, None, True, False),
+        (None, None, False, True),
+        (True, None, True, True),
+    ],
+)
+def test_reopened_answer_keeps_explicit_caller_nullability(monkeypatch, asked, saved, returned, valid):
+    import sys
+
+    def column(nullable):
+        return {"name": "value", "type": "float64", **(
+            {"nullable": nullable} if nullable is not None else {})}
+
+    def declaration(nullable):
+        return {"name": "measurements", "type": "table", "schema": [column(nullable)]}
+
+    accepted = copy.deepcopy(REQUEST)
+    accepted["outputs"] = [declaration(asked)]
+    base_answer = saved_response
+
+    def answer_with_columns():
+        result = base_answer()
+        result["content"] = {
+            "declarations": [declaration(saved)],
+            "outputs": [{**declaration(returned), "rows": [[5]]}],
+        }
+        return result
+
+    monkeypatch.setattr(sys.modules[__name__], "saved_response", answer_with_columns)
+
+    async def scenario():
+        async with clients(no_execution=True) as (sdk, _, _, _):
+            if valid:
+                result = await sdk.research(RunRequest.model_validate(accepted))
+                assert isinstance(result, ResearchCompleted)
+                reopened = await sdk.research_status(REQUEST_ID)
+                assert reopened == result
+            else:
+                with pytest.raises(EpochError) as error:
+                    await sdk.research(RunRequest.model_validate(accepted))
+                assert error.value.error.code == "OUTPUT_VALIDATION_FAILED"
+
+    asyncio.run(scenario())
