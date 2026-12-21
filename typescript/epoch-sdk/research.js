@@ -1,5 +1,5 @@
 import { parseResearchFailure } from './research-operations.js'
-import { EpochError, canonical, invariant, normalizedDeclarations, operationId, parseRequest,
+import { EpochError, canonical, invariant, declarationsMatch, operationId, parseRequest,
   requestToWire, responseToWire, statusCode, throwNativeError } from "./contract.js"
 import { datasetInterrupt, validateDatasetResponse, refreshDatasetInterrupts,
   confirmDatasetDecisions, interruptionIdentity } from "./dataset-review.js"
@@ -168,10 +168,10 @@ async function completed(client, record, signal) {
   invariant(record.responseId && record.responseVersion !== undefined && record.runtime,
     "The research request has no pinned saved answer.")
   const response = await client.read(record.responseId, { version: record.responseVersion, signal })
+  const content = responseToWire(response).content
   invariant((response.researchRequestId ?? response.requestId) === record.requestId &&
     response.threadId === record.runtime.threadId &&
-    canonical(normalizedDeclarations(responseToWire(response).content.declarations)) ===
-      canonical(normalizedDeclarations(requestToWire(record.request).outputs)),
+    declarationsMatch(requestToWire(record.request).outputs, content.declarations, content.outputs),
   "Saved answer identity, source or declarations differ from this research request.", "OUTPUT_VALIDATION_FAILED")
   let reusableStudy
   const executionId = record.sourceExecutionId ?? response.primaryExecutionId

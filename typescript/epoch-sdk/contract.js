@@ -54,10 +54,30 @@ export function canonical(value) {
   return JSON.stringify(value)
 }
 
-export function normalizedDeclarations(outputs) {
-  return outputs.map(output => output.type === "table"
-    ? { ...output, schema: output.schema.map(column => ({ ...column, nullable: column.nullable ?? false })) }
-    : output.type === "text" ? { ...output, format: output.format ?? "plain" } : output)
+/** The returned column owns the effective nullability. A legacy result may have
+ * materialized false when the caller omitted the field under the old default. */
+function columnsMatch(expected, actual) {
+  return expected.length === actual.length && expected.every((wanted, index) => {
+    const returned = { ...actual[index], nullable: actual[index].nullable ?? true }
+    return canonical({ ...wanted, nullable: wanted.nullable ?? returned.nullable }) === canonical(returned)
+  })
+}
+
+export function declarationsMatch(expected, actual, outputs) {
+  return expected.length === actual.length && expected.every((wanted, index) => {
+    const returned = actual[index]
+    if (wanted.type === "table" && returned.type === "table") {
+      const { schema: wantedColumns, ...wantedMetadata } = wanted
+      const { schema: returnedColumns, ...returnedMetadata } = returned
+      const output = outputs.find(value => value.name === wanted.name)
+      // An omitted saved declaration cannot erase an explicit caller constraint.
+      return canonical(wantedMetadata) === canonical(returnedMetadata) &&
+        columnsMatch(wantedColumns, returnedColumns) &&
+        output?.type === "table" && columnsMatch(wantedColumns, output.schema)
+    }
+    const normalize = output => output.type === "text" ? { ...output, format: output.format ?? "plain" } : output
+    return canonical(normalize(wanted)) === canonical(normalize(returned))
+  })
 }
 
 export function validateRequest(request) {
@@ -132,7 +152,7 @@ export function validateResponse(response) {
       invariant(check(output.value), `JSON output ${output.name} does not match its schema.`, "OUTPUT_VALIDATION_FAILED")
     }
     if (output.type === "table") {
-      invariant(canonical(normalizedDeclarations([declaration])[0].schema) === canonical(normalizedDeclarations([output])[0].schema),
+      invariant(columnsMatch(declaration.schema, output.schema),
         `Table ${output.name} has a different column schema.`, "OUTPUT_VALIDATION_FAILED")
       if (output.source) invariant((sources ? sources.some(source => source.execution_id === output.source.execution_id) :
         (output.source.execution_id === wire.primary_execution_id && !!wire.study_id)) &&
@@ -142,8 +162,8 @@ export function validateResponse(response) {
       for (const row of output.rows ?? []) {
         invariant(row.length === declaration.schema.length, `Table ${output.name} has an incomplete row.`, "OUTPUT_VALIDATION_FAILED")
         row.forEach((cell, index) => {
-          const col = declaration.schema[index]
-          let valid = cell === null ? col.nullable === true : typeof cell === "string"
+          const col = output.schema[index]
+          let valid = cell === null ? col.nullable !== false : typeof cell === "string"
           if (cell !== null && col.type === "float64") valid = typeof cell === "number" && Number.isFinite(cell)
           if (cell !== null && col.type === "boolean") valid = typeof cell === "boolean"
           if (cell !== null && col.type === "int64") valid = typeof cell === "string" && /^-?(0|[1-9][0-9]*)$/.test(cell) &&
