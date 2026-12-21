@@ -485,3 +485,55 @@ test('checkpoint clarification default nulls become omission-only terminal guida
   assert.deepEqual(h.state.record.error.error.gaps, [{ description: 'The options are missing.' }])
   assert.deepEqual(h.state.publicationError, before)
 })
+
+function nullableResponse(req, threadId, returned, row) {
+  const wire = answer(req, threadId)
+  wire.content.outputs = [{
+    type: "table", name: "measurements",
+    schema: [{ name: "value", type: "float64", ...(returned === undefined ? {} : { nullable: returned }) }],
+    rows: [[row]],
+  }]
+  return wire
+}
+
+function nullableRequest(nullable) {
+  return { ...request(), outputs: [{
+    name: "measurements", type: "table",
+    schema: [{ name: "value", type: "float64", ...(nullable === undefined ? {} : { nullable }) }],
+  }] }
+}
+
+test("validates the returned table's nullability with the RC149 default and historical materialization", () => {
+  for (const [requested, returned, row, accepted] of [
+    [undefined, undefined, null, true],
+    [undefined, true, null, true],
+    [undefined, false, 3, true],
+    [undefined, false, null, false],
+    [false, false, 3, true],
+    [false, false, null, false],
+    [false, undefined, 3, false],
+    [false, true, 3, false],
+    [true, false, 3, false],
+    [true, undefined, null, true],
+  ]) {
+    const wire = nullableResponse(nullableRequest(requested), "thread", returned, row)
+    const { sources, ...body } = wire
+    const parsed = { ...native.serialization.ResearchResponseRecord.parseOrThrow(body), sources }
+    if (accepted) {
+      assert.deepEqual(responseToWire(validateResponse(parsed)), wire)
+    } else {
+      assert.throws(() => validateResponse(parsed), e => e.code === "OUTPUT_VALIDATION_FAILED")
+    }
+  }
+})
+
+test("completed research with omitted nullability accepts the exact saved historical or new declaration", async () => {
+  for (const [asked, accepted, valid] of [[undefined, false, true], [undefined, true, true], [false, true, false], [true, false, false]]) {
+    const h = harness()
+    await h.client.run(nullableRequest(asked), { operationId: "nullable-research", wait: false })
+    h.finish()
+    h.state.response = nullableResponse(nullableRequest(accepted), h.state.record.runtime.thread_id, accepted, accepted ? null : 5)
+    if (valid) assert.equal((await h.client.status("nullable-research")).status, "succeeded")
+    else await assert.rejects(h.client.status("nullable-research"), /declarations differ/)
+  }
+})

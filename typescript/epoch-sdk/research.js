@@ -1,5 +1,5 @@
 import { parseResearchFailure } from './research-operations.js'
-import { EpochError, canonical, invariant, normalizedDeclarations, operationId, parseRequest,
+import { EpochError, canonical, invariant, declarationsMatch, operationId, parseRequest,
   requestToWire, responseToWire, statusCode, throwNativeError } from "./contract.js"
 import { datasetInterrupt, validateDatasetResponse, refreshDatasetInterrupts,
   confirmDatasetDecisions, interruptionIdentity } from "./dataset-review.js"
@@ -170,8 +170,7 @@ async function completed(client, record, signal) {
   const response = await client.read(record.responseId, { version: record.responseVersion, signal })
   invariant((response.researchRequestId ?? response.requestId) === record.requestId &&
     response.threadId === record.runtime.threadId &&
-    canonical(normalizedDeclarations(responseToWire(response).content.declarations)) ===
-      canonical(normalizedDeclarations(requestToWire(record.request).outputs)),
+    declarationsMatch(requestToWire(record.request).outputs, responseToWire(response).content.declarations),
   "Saved answer identity, source or declarations differ from this research request.", "OUTPUT_VALIDATION_FAILED")
   let reusableStudy
   const executionId = record.sourceExecutionId ?? response.primaryExecutionId
