@@ -37,6 +37,7 @@ from .errors import EpochError
 from .extensions import ExecutionExtensionClient
 from .files import FileClient
 from .files_api.core.api_error import ApiError as FilesApiError
+from .output_validation import declarations_match
 from .research_operations import (
     ExecutionAttachment,
     ResearchLaunch,
@@ -932,7 +933,7 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
         response = await self.response(record.response_id, version=record.response_version)
         if (record.runtime is None or (response.research_request_id or response.request_id) != record.request_id
                 or response.thread_id != record.runtime.thread_id
-                or response.content.declarations != record.request.outputs):
+                or not declarations_match(record.request.outputs, response.content.declarations)):
             raise EpochError(DomainError(code="OUTPUT_VALIDATION_FAILED", retryable=False,
                 message="The committed answer differs from the accepted research request."))
         return response

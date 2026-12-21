@@ -394,7 +394,7 @@ async def read_response_table_page(
         table, total = await _native_page(
             backend,
             source.execution_id,
-            declaration,
+            declaration.model_copy(update={"columns": value.columns}),
             ResponseTableSource(
                 name=name, table=source.table, field_ids=source.field_ids, order_by=source.order_by
             ),
