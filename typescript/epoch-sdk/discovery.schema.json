@@ -270,6 +270,7 @@
       "enum": [
         "TradingEconomics",
         "Macrobond",
+        "FRED",
         "FMP",
         "Barchart",
         "EpochCatalog"

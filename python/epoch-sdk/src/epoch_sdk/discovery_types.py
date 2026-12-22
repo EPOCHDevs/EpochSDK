@@ -309,6 +309,7 @@ class Macrobond(DiscoveryModel):
 class Provider(StrEnum):
     TradingEconomics = 'TradingEconomics'
     Macrobond = 'Macrobond'
+    FRED = 'FRED'
     FMP = 'FMP'
     Barchart = 'Barchart'
     EpochCatalog = 'EpochCatalog'
