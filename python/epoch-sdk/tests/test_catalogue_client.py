@@ -1,8 +1,10 @@
 import asyncio
+import json
 import httpx
 import pytest
+from pydantic import ValidationError
 from epoch_sdk.catalogue import CatalogueClient
-from epoch_sdk.discovery_types import DiscoveryQuery
+from epoch_sdk.discovery_types import DiscoveryQuery, Provider
 from epoch_sdk.discovery_types import UniverseBinding
 from epoch_sdk.catalogue import native_universe_screen
 
@@ -85,3 +87,40 @@ def test_dataset_search_waits_longer_than_other_catalogue_calls():
         assert seen["/api/v1/discovery/datasets/search"] == 130.0
         assert seen["/api/v1/discovery/selections/selection:missing"] == 35.0
     asyncio.run(run())
+
+
+def test_fred_series_and_provider_filter_are_accepted():
+    async def run():
+        sent = []
+        coverage = {"vendor": {"start": "1996-12-31", "end": "2026-12-18"}, "accepted": None}
+        body = {"format": "epoch-search-v4", "session_id": "search:spread",
+                "needs": [{"id": "spread", "status": "ok", "candidates": ["FRED:BAMLH0A0HYM2", "USURTOT"],
+                           "next_cursor": None, "completeness": "complete"}],
+                "candidates": [
+                    {"id": "FRED:BAMLH0A0HYM2", "source_id": "BAMLH0A0HYM2", "provider": "FRED",
+                     "kind": "series", "name": "ICE BofA US High Yield Index Option-Adjusted Spread",
+                     "identifiers": [{"scheme": "fred", "value": "BAMLH0A0HYM2"},
+                                     {"scheme": "te_series", "value": "fred:BAMLH0A0HYM2"}],
+                     "product": None, "coverage": coverage, "detail": "compact"},
+                    {"id": "USURTOT", "source_id": "USURTOT", "provider": "TradingEconomics",
+                     "kind": "series", "name": "United States Unemployment Rate", "identifiers": [],
+                     "product": None, "coverage": coverage, "detail": "compact"}],
+                "saved": [], "omitted": 0}
+        def handler(request):
+            sent.append(json.loads(request.content))
+            return httpx.Response(200, json=body)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            client = CatalogueClient("https://api.example.test", "token", http=http)
+            query = DiscoveryQuery.model_validate({"id": "spread", "query": "US high yield spread",
+                                                   "mode": "discover", "filters": {"providers": ["FRED"]}})
+            result = await client.search_dataset([query])
+        assert sent[0]["requests"][0]["filters"] == {"providers": ["FRED"]}
+        assert [item.provider for item in result.candidates] == [Provider.FRED, Provider.TradingEconomics]
+        assert result.model_dump(mode="json", exclude_unset=True) == body
+    asyncio.run(run())
+
+
+def test_unknown_provider_is_still_rejected():
+    with pytest.raises(ValidationError):
+        DiscoveryQuery.model_validate({"id": "one", "query": "x", "mode": "exact",
+                                       "filters": {"providers": ["Fred"]}})

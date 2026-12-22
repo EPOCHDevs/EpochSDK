@@ -44,3 +44,18 @@ test('malformed requested populations fail before transport', () => {
     assert.throws(() => client.search({ requests: [{ id: 'one', query: 'Prices', mode: 'exact', population }] }), /Invalid/)
   assert.equal(sent, 0)
 })
+test('a FRED series parses in a search result, and FRED is an accepted provider filter', async () => {
+  const coverage = { vendor: { start: '1996-12-31', end: '2026-12-18' }, accepted: null }
+  const series = (id, provider, identifiers) => ({ id, source_id: id.replace('FRED:', ''), provider, kind: 'series', name: id, identifiers, product: null, coverage, detail: 'compact' })
+  const body = { ...empty, needs: [{ id: 'spread', status: 'ok', candidates: ['FRED:BAMLH0A0HYM2', 'USURTOT'], next_cursor: null, completeness: 'complete' }],
+    candidates: [series('FRED:BAMLH0A0HYM2', 'FRED', [{ scheme: 'fred', value: 'BAMLH0A0HYM2' }, { scheme: 'te_series', value: 'fred:BAMLH0A0HYM2' }]), series('USURTOT', 'TradingEconomics', [])] }
+  const search = providers => ({ requests: [{ id: 'spread', query: 'US high yield spread', mode: 'discover', filters: { providers } }] })
+  let sent = 0
+  const client = new CatalogueClient({ baseUrl: 'https://platform.invalid', token: 'owner', fetch: async (_url, options) => {
+    sent++; assert.deepEqual(JSON.parse(options.body), search(['FRED']))
+    return Response.json(body)
+  } })
+  assert.deepEqual(await client.search(search(['FRED'])), body)
+  assert.throws(() => client.search(search(['Fred'])), /Invalid/)
+  assert.equal(sent, 1)
+})

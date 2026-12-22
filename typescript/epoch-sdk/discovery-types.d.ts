@@ -1,6 +1,6 @@
 /* Generated from Platform contracts/discovery-v4.schema.json. Do not edit. */
 
-export type Provider = "TradingEconomics" | "Macrobond" | "FMP" | "Barchart" | "EpochCatalog";
+export type Provider = "TradingEconomics" | "Macrobond" | "FRED" | "FMP" | "Barchart" | "EpochCatalog";
 export type SourceKind = "asset" | "series" | "release" | "calendar";
 export type SupportState = "qualified" | "held" | "excluded" | "unknown";
 export type DiscoveryAssetId = string;
