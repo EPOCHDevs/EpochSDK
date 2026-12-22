@@ -505,7 +505,8 @@ export type Exchange =
   | "VIE"
   | "WSE"
   | "XETRA"
-  | "OTC";
+  | "OTC"
+  | "TXSE";
 export type IndexMembershipMode = "CurrentSnapshot" | "PointInTime";
 export type StockIndustry =
   | "Others"

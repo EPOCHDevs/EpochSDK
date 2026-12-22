@@ -12,6 +12,12 @@ test('historical requests round-trip without exposing a search operation', () =>
   assert.throws(() => parse('search', wire))
 })
 
+test('retained listings screen round-trips the TXSE exchange MIC', () => {
+  const wire = { all_of: [], any_of: [], exchange: ['NYSE', 'OTC', 'TXSE'] }
+  assert.deepEqual(serialize('AssetScreen', parse('AssetScreen', wire)), wire)
+  assert.throws(() => parse('AssetScreen', { ...wire, exchange: ['TXSD'] }))
+})
+
 test('published directories keep map keys literal and ignore inherited constructor members', () => {
   const wire = { registry_version: 'registry:sha', loader_registry_version: 'loader:sha', overview: '', sources: [], summaries: null }
   const decoded = parse('DatasetCatalogResponse', wire)

@@ -1,0 +1,8 @@
+{
+  "native_source": "a199a509791e9e96d696a2a2854564e38ad392b3",
+  "native_openapi_sha256": "81ceca482f954eec2d610b898bcb6d21d34cb6ab05bfcd80e15287bf066f6a3e",
+  "scope": "Read the additive TXSE listing MIC in saved Discovery presentation screens. It does not change source coverage or market-data eligibility.",
+  "verified_dependency_definitions": {
+    "discovery-presentation-v1.schema.json": ["Exchange"]
+  }
+}
