@@ -115,6 +115,14 @@ type ResearchResult = ResearchAccepted | ResearchCompleted | NeedsInput | InProg
 # reported complete with the outputs that exist.
 
 
+def _native_reason(error: ApiError) -> str | None:
+    """The service's own words for a refusal, if its reply has any."""
+    try:
+        return NativeErrorResponse.model_validate(error.body).message or None
+    except ValueError:
+        return None
+
+
 @asynccontextmanager
 async def _boundary(request_id: str | None) -> AsyncGenerator[None, None]:
     """Preserve request identity on failure; never retry or resubmit unknown work."""
@@ -500,11 +508,8 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
                     **options, request_options={"max_retries": 0},
                 )
             except ApiError as error:
-                if error.status_code == 422 and execution_attachments:
-                    raise EpochError(DomainError(
-                        code="INVALID_REQUEST", retryable=False,
-                        message="Attach a completed saved execution you can access.",
-                    )) from error
+                if error.status_code in (400, 422) and (reason := _native_reason(error)) is not None:
+                    raise EpochError(DomainError(code="INVALID_REQUEST", message=reason, retryable=False)) from error
                 if error.status_code == 409:
                     raise await self._execution_admission_conflict(operation_id, error) from error
                 raise
@@ -570,10 +575,7 @@ class EpochClient(DatasetClient, FileClient, DocumentClient, SourceClient, Execu
         except ApiError as observation:
             if observation.status_code != 404:
                 raise
-            try:
-                message = NativeErrorResponse.model_validate(error.body).message
-            except ValueError:
-                message = "The saved execution was rejected before admission."
+            message = _native_reason(error) or "The saved execution was rejected before admission."
             return EpochError(DomainError(code="INVALID_STATE", message=message, retryable=False))
         return EpochError(
             DomainError(

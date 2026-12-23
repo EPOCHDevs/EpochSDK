@@ -450,6 +450,41 @@ def test_rejected_execution_period_is_not_reported_as_a_duplicate_operation(mode
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("status, reason", [
+    (400, "This saved study needs its original server."),
+    (422, "This saved study needs its original server."),
+    (422, None),
+])
+def test_a_refused_saved_study_reports_the_services_reason(status, reason):
+    async def scenario():
+        service = Service()
+
+        def backend(request):
+            if request.url.path.startswith("/api/v1/studies/executions/"):
+                return service.backend(request)
+            if request.method == "POST":
+                assert request.url.path == "/api/v1/integration/execution-requests"
+                return httpx.Response(status, json={"error": "Refused", "message": reason,
+                                                    "timestamp": "2026-12-23T00:00:00Z"} if reason else {})
+            return httpx.Response(404, json={"error": "NotFound", "message": "Not found",
+                                             "timestamp": "2026-12-23T00:00:00Z"})
+
+        service.backend_handler = backend
+        async with service.client() as sdk:
+            with pytest.raises(EpochError) as failure:
+                await sdk.execute_saved(
+                    SavedStudy(study_id="study-one", source_execution_id="new", thread_id=THREAD),
+                    period=DatePeriodConfig(start="2026-01-01"),
+                    operation_id="later-period",
+                )
+        detail = failure.value.error
+        assert detail.code == "INVALID_REQUEST" and detail.retryable is False
+        assert detail.message == (reason or f"Research service returned HTTP {status}.")
+        assert service.jobs == 0
+
+    asyncio.run(scenario())
+
+
 def test_existing_execution_operation_with_changed_inputs_remains_a_conflict():
     async def scenario():
         service = Service()
