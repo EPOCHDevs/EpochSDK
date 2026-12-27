@@ -13425,11 +13425,9 @@
         },
         "required": [
           "bin_width",
-          "kurtosis",
           "mean",
           "mode",
           "series",
-          "skewness",
           "std_dev"
         ],
         "type": [
@@ -33643,7 +33641,7 @@
       "Native_variant_bool_int64_t_double_string",
       "Native_variant_epoch_tune__RangeSpace__epoch_tune__ChoiceSpace"
     ],
-    "sha256": "cbda07fc3907af6182d68881a0aa3cd84ee799b2c6765ca283600383273aa7d2",
+    "sha256": "de14be31181f6173a23ac4e5f729384d9173ef7232b57a92d9ff2cf905af829d",
     "source": "EpochBackend/stratifyx_openapi.json"
   },
   "x-epoch-platform-research-operations": {
