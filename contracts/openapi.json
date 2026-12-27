@@ -4745,6 +4745,18 @@
           "futures_tick_snapshot": {
             "$ref": "#/components/schemas/FuturesTickSnapshot"
           },
+          "limit_fill": {
+            "$ref": "#/components/schemas/LimitFill",
+            "description": "When a limit price fills. Through: only when the bar trades beyond it. Touch: also when the bar only reaches it. Applies to limit entries, stop-limit entries and profit targets."
+          },
+          "partial_entry": {
+            "$ref": "#/components/schemas/PartialEntry",
+            "description": "What protects an entry that has filled only in part. WaitForAll: its stop and targets start once the whole entry has filled, and never if the rest is cancelled. ProtectEachFill: each part is protected as it fills."
+          },
+          "partial_target": {
+            "$ref": "#/components/schemas/PartialTarget",
+            "description": "What happens to the stop when a target fills in part. ReduceStop: it stays for what is left. CancelStop: it is cancelled, and what is left has no stop."
+          },
           "slippage": {
             "$ref": "#/components/schemas/ExecutionCostConfig_SlippageType"
           }
@@ -5113,6 +5125,14 @@
           "object",
           "boolean"
         ]
+      },
+      "LimitFill": {
+        "enum": [
+          "Through",
+          "Touch"
+        ],
+        "title": "epoch_core::LimitFill",
+        "type": "string"
       },
       "MetaDataOptionDefinition": {
         "type": [
@@ -12375,7 +12395,8 @@
           "VIE",
           "WSE",
           "XETRA",
-          "OTC"
+          "OTC",
+          "TXSE"
         ],
         "type": "string",
         "x-native-schema-name": "Exchange"
@@ -13038,6 +13059,18 @@
           "futures_tick_snapshot": {
             "$ref": "#/components/schemas/Native_FuturesTickSnapshot"
           },
+          "limit_fill": {
+            "$ref": "#/components/schemas/Native_LimitFill",
+            "description": "When a limit price fills. Through: only when the bar trades beyond it. Touch: also when the bar only reaches it. Applies to limit entries, stop-limit entries and profit targets."
+          },
+          "partial_entry": {
+            "$ref": "#/components/schemas/Native_PartialEntry",
+            "description": "What protects an entry that has filled only in part. WaitForAll: its stop and targets start once the whole entry has filled, and never if the rest is cancelled. ProtectEachFill: each part is protected as it fills."
+          },
+          "partial_target": {
+            "$ref": "#/components/schemas/Native_PartialTarget",
+            "description": "What happens to the stop when a target fills in part. ReduceStop: it stays for what is left. CancelStop: it is cancelled, and what is left has no stop."
+          },
           "slippage": {
             "$ref": "#/components/schemas/Native_ExecutionCostConfig_SlippageType"
           }
@@ -13480,6 +13513,15 @@
         "type": "string",
         "x-native-schema-name": "IndexMembershipMode"
       },
+      "Native_LimitFill": {
+        "enum": [
+          "Through",
+          "Touch"
+        ],
+        "title": "epoch_core::LimitFill",
+        "type": "string",
+        "x-native-schema-name": "LimitFill"
+      },
       "Native_LineSeriesSpec": {
         "additionalProperties": false,
         "description": "Series data and identity, with an optional explicit display_name alias. Cosmetic fields that were previously on this struct (e.g. dataLabels visibility) are now rendered portal-side and are not part of the wire contract.",
@@ -13728,6 +13770,24 @@
         "title": "epoch_stratifyx::NamedExecutionInputSelection",
         "type": "object",
         "x-native-schema-name": "NamedExecutionInputSelection"
+      },
+      "Native_PartialEntry": {
+        "enum": [
+          "WaitForAll",
+          "ProtectEachFill"
+        ],
+        "title": "epoch_core::PartialEntry",
+        "type": "string",
+        "x-native-schema-name": "PartialEntry"
+      },
+      "Native_PartialTarget": {
+        "enum": [
+          "ReduceStop",
+          "CancelStop"
+        ],
+        "title": "epoch_core::PartialTarget",
+        "type": "string",
+        "x-native-schema-name": "PartialTarget"
       },
       "Native_PieDataPointSpec": {
         "additionalProperties": false,
@@ -16408,6 +16468,18 @@
           "futures_tick_snapshot": {
             "$ref": "#/components/schemas/Native_FuturesTickSnapshot"
           },
+          "limit_fill": {
+            "$ref": "#/components/schemas/Native_LimitFill",
+            "description": "When a limit price fills. Through: only when the bar trades beyond it. Touch: also when the bar only reaches it. Applies to limit entries, stop-limit entries and profit targets."
+          },
+          "partial_entry": {
+            "$ref": "#/components/schemas/Native_PartialEntry",
+            "description": "What protects an entry that has filled only in part. WaitForAll: its stop and targets start once the whole entry has filled, and never if the rest is cancelled. ProtectEachFill: each part is protected as it fills."
+          },
+          "partial_target": {
+            "$ref": "#/components/schemas/Native_PartialTarget",
+            "description": "What happens to the stop when a target fills in part. ReduceStop: it stays for what is left. CancelStop: it is cancelled, and what is left has no stop."
+          },
           "slippage": {
             "$ref": "#/components/schemas/Native_ExecutionCostConfigSchema"
           }
@@ -16417,7 +16489,10 @@
           "currency",
           "slippage",
           "commission",
-          "futures_tick_snapshot"
+          "futures_tick_snapshot",
+          "limit_fill",
+          "partial_entry",
+          "partial_target"
         ],
         "title": "epoch_stratifyx::openapi::TradingConfigSchema",
         "type": "object",
@@ -17997,6 +18072,22 @@
           "next_cursor"
         ],
         "type": "object"
+      },
+      "PartialEntry": {
+        "enum": [
+          "WaitForAll",
+          "ProtectEachFill"
+        ],
+        "title": "epoch_core::PartialEntry",
+        "type": "string"
+      },
+      "PartialTarget": {
+        "enum": [
+          "ReduceStop",
+          "CancelStop"
+        ],
+        "title": "epoch_core::PartialTarget",
+        "type": "string"
       },
       "PendingOutput": {
         "additionalProperties": false,
@@ -21084,6 +21175,33 @@
                 ],
                 "title": "epoch_bt::vectorized::FuturesTickSnapshot",
                 "type": "object"
+              },
+              "limit_fill": {
+                "description": "When a limit price fills. Through: only when the bar trades beyond it. Touch: also when the bar only reaches it. Applies to limit entries, stop-limit entries and profit targets.",
+                "enum": [
+                  "Through",
+                  "Touch"
+                ],
+                "title": "epoch_core::LimitFill",
+                "type": "string"
+              },
+              "partial_entry": {
+                "description": "What protects an entry that has filled only in part. WaitForAll: its stop and targets start once the whole entry has filled, and never if the rest is cancelled. ProtectEachFill: each part is protected as it fills.",
+                "enum": [
+                  "WaitForAll",
+                  "ProtectEachFill"
+                ],
+                "title": "epoch_core::PartialEntry",
+                "type": "string"
+              },
+              "partial_target": {
+                "description": "What happens to the stop when a target fills in part. ReduceStop: it stays for what is left. CancelStop: it is cancelled, and what is left has no stop.",
+                "enum": [
+                  "ReduceStop",
+                  "CancelStop"
+                ],
+                "title": "epoch_core::PartialTarget",
+                "type": "string"
               },
               "slippage": {
                 "additionalProperties": false,
@@ -33384,6 +33502,7 @@
       "Native_IODataType",
       "Native_IdResponse",
       "Native_IndexMembershipMode",
+      "Native_LimitFill",
       "Native_LineSeriesSpec",
       "Native_MarkdownPlacement",
       "Native_MarkerSymbol",
@@ -33392,6 +33511,8 @@
       "Native_MonteCarloOption",
       "Native_MonteCarloOption__Runtime",
       "Native_NamedExecutionInputSelection",
+      "Native_PartialEntry",
+      "Native_PartialTarget",
       "Native_PieDataPointSpec",
       "Native_PieSeriesSpec",
       "Native_PointAnnotationContextKind",
@@ -33511,7 +33632,7 @@
       "Native_variant_bool_int64_t_double_string",
       "Native_variant_epoch_tune__RangeSpace__epoch_tune__ChoiceSpace"
     ],
-    "sha256": "20550ad7bfd2db7b4e03dbf8e00bc6d405635636fcaecc2f4600bde65ea05fad",
+    "sha256": "fd2858a17847fbad0392f0e5ed2fb37795907ce3517302904e85f002eaa0295e",
     "source": "EpochBackend/stratifyx_openapi.json"
   },
   "x-epoch-platform-research-operations": {

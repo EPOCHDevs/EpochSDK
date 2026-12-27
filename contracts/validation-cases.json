@@ -687,6 +687,202 @@
       },
       "valid": true,
       "schema_valid": true
+    },
+    {
+      "name": "broker settings as they are when none is named",
+      "schema": "RunRequest",
+      "value": {
+        "task": "Compare annual sales for the approved dataset",
+        "outputs": [
+          {
+            "name": "sales",
+            "type": "table",
+            "schema": [
+              {
+                "name": "year",
+                "type": "int64",
+                "description": "Calendar year"
+              },
+              {
+                "name": "sales",
+                "type": "float64",
+                "unit": "USD"
+              }
+            ]
+          }
+        ],
+        "parameters": {
+          "execution": {
+            "limit_fill": "Through",
+            "partial_entry": "WaitForAll",
+            "partial_target": "ReduceStop"
+          }
+        }
+      },
+      "valid": true,
+      "schema_valid": true
+    },
+    {
+      "name": "the other broker settings",
+      "schema": "RunRequest",
+      "value": {
+        "task": "Compare annual sales for the approved dataset",
+        "outputs": [
+          {
+            "name": "sales",
+            "type": "table",
+            "schema": [
+              {
+                "name": "year",
+                "type": "int64",
+                "description": "Calendar year"
+              },
+              {
+                "name": "sales",
+                "type": "float64",
+                "unit": "USD"
+              }
+            ]
+          }
+        ],
+        "parameters": {
+          "execution": {
+            "limit_fill": "Touch",
+            "partial_entry": "ProtectEachFill",
+            "partial_target": "CancelStop"
+          }
+        }
+      },
+      "valid": true,
+      "schema_valid": true
+    },
+    {
+      "name": "one broker setting",
+      "schema": "RunRequest",
+      "value": {
+        "task": "Compare annual sales for the approved dataset",
+        "outputs": [
+          {
+            "name": "sales",
+            "type": "table",
+            "schema": [
+              {
+                "name": "year",
+                "type": "int64",
+                "description": "Calendar year"
+              },
+              {
+                "name": "sales",
+                "type": "float64",
+                "unit": "USD"
+              }
+            ]
+          }
+        ],
+        "parameters": {
+          "execution": {
+            "partial_entry": "ProtectEachFill"
+          }
+        }
+      },
+      "valid": true,
+      "schema_valid": true
+    },
+    {
+      "name": "unknown limit fill",
+      "schema": "RunRequest",
+      "value": {
+        "task": "Compare annual sales for the approved dataset",
+        "outputs": [
+          {
+            "name": "sales",
+            "type": "table",
+            "schema": [
+              {
+                "name": "year",
+                "type": "int64",
+                "description": "Calendar year"
+              },
+              {
+                "name": "sales",
+                "type": "float64",
+                "unit": "USD"
+              }
+            ]
+          }
+        ],
+        "parameters": {
+          "execution": {
+            "limit_fill": "Touched"
+          }
+        }
+      },
+      "valid": false,
+      "schema_valid": false
+    },
+    {
+      "name": "unset partial entry",
+      "schema": "RunRequest",
+      "value": {
+        "task": "Compare annual sales for the approved dataset",
+        "outputs": [
+          {
+            "name": "sales",
+            "type": "table",
+            "schema": [
+              {
+                "name": "year",
+                "type": "int64",
+                "description": "Calendar year"
+              },
+              {
+                "name": "sales",
+                "type": "float64",
+                "unit": "USD"
+              }
+            ]
+          }
+        ],
+        "parameters": {
+          "execution": {
+            "partial_entry": "Null"
+          }
+        }
+      },
+      "valid": false,
+      "schema_valid": false
+    },
+    {
+      "name": "null partial target",
+      "schema": "RunRequest",
+      "value": {
+        "task": "Compare annual sales for the approved dataset",
+        "outputs": [
+          {
+            "name": "sales",
+            "type": "table",
+            "schema": [
+              {
+                "name": "year",
+                "type": "int64",
+                "description": "Calendar year"
+              },
+              {
+                "name": "sales",
+                "type": "float64",
+                "unit": "USD"
+              }
+            ]
+          }
+        ],
+        "parameters": {
+          "execution": {
+            "partial_target": null
+          }
+        }
+      },
+      "valid": false,
+      "schema_valid": false
     }
   ]
 }

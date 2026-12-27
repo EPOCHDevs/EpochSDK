@@ -43,7 +43,11 @@ def _wire_schema(name: str) -> JsonSchemaValue:
                 raise ValueError("Recursive native parameter schema needs an explicit projection")
             resolved = expand(_bundle["schemas"][target], active | {target})
             siblings = {key: expand(value, active) for key, value in node.items() if key != "$ref"}
-            return {"allOf": [resolved], **siblings} if siblings else resolved
+            # A description says what this use of the type means and restricts nothing, so the
+            # type stays readable to generators that see an allOf as an open object.
+            if isinstance(resolved, dict) and set(siblings) <= {"description"}:
+                return {**resolved, **siblings}
+            return {"allOf": [resolved], **siblings}
         return {key: expand(value, active) for key, value in node.items()}
 
     result = expand(_bundle["schemas"][name], frozenset({name}))
