@@ -249,6 +249,18 @@
         "futures_tick_snapshot": {
           "$ref": "#/$defs/FuturesTickSnapshot"
         },
+        "limit_fill": {
+          "$ref": "#/$defs/LimitFill",
+          "description": "When a limit price fills. Through: only when the bar trades beyond it. Touch: also when the bar only reaches it. Applies to limit entries, stop-limit entries and profit targets."
+        },
+        "partial_entry": {
+          "$ref": "#/$defs/PartialEntry",
+          "description": "What protects an entry that has filled only in part. WaitForAll: its stop and targets start once the whole entry has filled, and never if the rest is cancelled. ProtectEachFill: each part is protected as it fills."
+        },
+        "partial_target": {
+          "$ref": "#/$defs/PartialTarget",
+          "description": "What happens to the stop when a target fills in part. ReduceStop: it stays for what is left. CancelStop: it is cancelled, and what is left has no stop."
+        },
         "slippage": {
           "$ref": "#/$defs/ExecutionCostConfig_SlippageType"
         }
@@ -336,6 +348,13 @@
       "title": "epoch_bt::vectorized::FuturesTickSnapshot",
       "type": "object"
     },
+    "LimitFill": {
+      "enum": [
+        "Through",
+        "Touch"
+      ],
+      "type": "string"
+    },
     "MetaDataOptionDefinition": {
       "type": [
         "number",
@@ -345,6 +364,20 @@
         "array",
         "null"
       ]
+    },
+    "PartialEntry": {
+      "enum": [
+        "WaitForAll",
+        "ProtectEachFill"
+      ],
+      "type": "string"
+    },
+    "PartialTarget": {
+      "enum": [
+        "ReduceStop",
+        "CancelStop"
+      ],
+      "type": "string"
     },
     "SlippageType": {
       "enum": [
@@ -402,6 +435,6 @@
       ]
     }
   },
-  "sha256": "0a3077a88f25bb3c69eb839f238ca69ac46aaeee795f5687795cfb36df421b67",
+  "sha256": "525c1322976128a27d06f2a3f70d2d8309bf65ae027affcf0c9da7d955afea5c",
   "source": "stratifyx_openapi.json#/components/schemas"
 }

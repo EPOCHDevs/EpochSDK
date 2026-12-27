@@ -32,3 +32,28 @@ def test_unset_native_parameter_owners_require_omission_not_null(name: str) -> N
     assert RunParameters.model_json_schema()["properties"][name]["type"] == "object"
     with pytest.raises(ValidationError):
         RunParameters.model_validate({name: None})
+
+
+BROKER_SETTINGS = {
+    "limit_fill": ["Through", "Touch"],
+    "partial_entry": ["WaitForAll", "ProtectEachFill"],
+    "partial_target": ["ReduceStop", "CancelStop"],
+}
+
+
+@pytest.mark.parametrize(("name", "choices"), BROKER_SETTINGS.items())
+def test_a_broker_setting_shows_its_choices_and_what_they_mean(name: str, choices: list[str]) -> None:
+    schema = RunParameters.model_json_schema()["properties"]["execution"]["properties"][name]
+    assert schema["type"] == "string"
+    assert schema["enum"] == choices
+    for choice in choices:
+        assert f"{choice}: " in schema["description"]
+        parameters = RunParameters.model_validate({"execution": {name: choice}})
+        assert parameters.to_wire() == {"execution": {name: choice}}
+    for wrong in ("Null", "", choices[0].lower(), None, 1):
+        with pytest.raises(ValidationError):
+            RunParameters.model_validate({"execution": {name: wrong}})
+
+
+def test_a_run_without_broker_settings_names_none() -> None:
+    assert RunParameters.model_validate({"execution": {"cash": 1}}).to_wire() == {"execution": {"cash": 1}}
