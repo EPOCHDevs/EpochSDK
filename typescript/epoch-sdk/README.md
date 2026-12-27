@@ -21,7 +21,7 @@ for now (`@epochdevs:registry=https://npm.pkg.github.com`, with a token that has
 `read:packages`), so add it there alongside this package:
 
 ```sh
-npm install @epoch/stratifyx@npm:@epochdevs/stratifyx@^3.3.0-rc.57 @langchain/langgraph-sdk@^1.12.1
+npm install @epoch/stratifyx@npm:@epochdevs/stratifyx@^3.3.0-rc.159 @langchain/langgraph-sdk@^1.12.1
 ```
 
 They aren't declared as peers, because npm would then try to install the alias
@@ -110,7 +110,7 @@ are substituted for missing or invalid outputs.
 
 ## Development
 
-Node.js 24+, the versioned native StratifyX client (3.3.0-rc.57 or later), and
+Node.js 24+, the versioned native StratifyX client (3.3.0-rc.159 or later), and
 LangGraph SDK 1.12.1+ are required. Install native packages through the Backend's
 normal package workflow; do not regenerate or edit them in this repository.
 
