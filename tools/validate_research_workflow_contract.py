@@ -28,6 +28,10 @@ if __name__ == "__main__":
     Draft202012Validator.check_schema(json.loads(
         (ROOT / "contracts/research-workflow.schema.json").read_text(),
     ))
+    # A research request carries a run's settings, so both contracts must describe them alike.
+    settings = [json.loads((ROOT / "contracts" / name).read_text())["components"]["schemas"]["RunParameters"]
+                for name in ("openapi.json", "platform-research.openapi.json")]
+    assert settings[0] == settings[1], "RunParameters differs: run tools/sync_platform_research_contract.py"
     cases = json.loads((ROOT / "contracts/research-workflow.cases.json").read_text())
     check = validator()
     for case in cases:

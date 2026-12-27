@@ -353,7 +353,6 @@
         "Through",
         "Touch"
       ],
-      "title": "epoch_core::LimitFill",
       "type": "string"
     },
     "MetaDataOptionDefinition": {
@@ -371,7 +370,6 @@
         "WaitForAll",
         "ProtectEachFill"
       ],
-      "title": "epoch_core::PartialEntry",
       "type": "string"
     },
     "PartialTarget": {
@@ -379,7 +377,6 @@
         "ReduceStop",
         "CancelStop"
       ],
-      "title": "epoch_core::PartialTarget",
       "type": "string"
     },
     "SlippageType": {
@@ -438,6 +435,6 @@
       ]
     }
   },
-  "sha256": "34c4b123efc3e279be5455594c3cca54be2d6525d457f768fb90ffebf339f635",
+  "sha256": "525c1322976128a27d06f2a3f70d2d8309bf65ae027affcf0c9da7d955afea5c",
   "source": "stratifyx_openapi.json#/components/schemas"
 }

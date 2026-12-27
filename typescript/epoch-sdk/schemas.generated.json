@@ -741,7 +741,6 @@
                     "Through",
                     "Touch"
                   ],
-                  "title": "epoch_core::LimitFill",
                   "type": "string"
                 },
                 "partial_entry": {
@@ -750,7 +749,6 @@
                     "WaitForAll",
                     "ProtectEachFill"
                   ],
-                  "title": "epoch_core::PartialEntry",
                   "type": "string"
                 },
                 "partial_target": {
@@ -759,7 +757,6 @@
                     "ReduceStop",
                     "CancelStop"
                   ],
-                  "title": "epoch_core::PartialTarget",
                   "type": "string"
                 },
                 "slippage": {
@@ -1692,7 +1689,7 @@
     "type": "object"
   },
   "source_sha256": {
-    "openapi.json": "be191df321b6f21924daa05b2e5e1c4ceb595378b807122d785252e767d08d63",
+    "openapi.json": "21e225fada909d7c68876557313a5c90625cb1f332cef30ee66deb68cb993ea7",
     "research-response.schema.json": "66b23cac5a6c7fb2c39436a67fbee130885da6b4bbdfe4078567eca2b5573431"
   }
 }

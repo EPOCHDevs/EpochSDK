@@ -5131,7 +5131,6 @@
           "Through",
           "Touch"
         ],
-        "title": "epoch_core::LimitFill",
         "type": "string"
       },
       "MetaDataOptionDefinition": {
@@ -13518,7 +13517,6 @@
           "Through",
           "Touch"
         ],
-        "title": "epoch_core::LimitFill",
         "type": "string",
         "x-native-schema-name": "LimitFill"
       },
@@ -13776,7 +13774,6 @@
           "WaitForAll",
           "ProtectEachFill"
         ],
-        "title": "epoch_core::PartialEntry",
         "type": "string",
         "x-native-schema-name": "PartialEntry"
       },
@@ -13785,7 +13782,6 @@
           "ReduceStop",
           "CancelStop"
         ],
-        "title": "epoch_core::PartialTarget",
         "type": "string",
         "x-native-schema-name": "PartialTarget"
       },
@@ -16488,11 +16484,7 @@
           "cash",
           "currency",
           "slippage",
-          "commission",
-          "futures_tick_snapshot",
-          "limit_fill",
-          "partial_entry",
-          "partial_target"
+          "commission"
         ],
         "title": "epoch_stratifyx::openapi::TradingConfigSchema",
         "type": "object",
@@ -18078,7 +18070,6 @@
           "WaitForAll",
           "ProtectEachFill"
         ],
-        "title": "epoch_core::PartialEntry",
         "type": "string"
       },
       "PartialTarget": {
@@ -18086,7 +18077,6 @@
           "ReduceStop",
           "CancelStop"
         ],
-        "title": "epoch_core::PartialTarget",
         "type": "string"
       },
       "PendingOutput": {
@@ -19917,6 +19907,30 @@
                 "title": "epoch_bt::vectorized::FuturesTickSnapshot",
                 "type": "object"
               },
+              "limit_fill": {
+                "description": "When a limit price fills. Through: only when the bar trades beyond it. Touch: also when the bar only reaches it. Applies to limit entries, stop-limit entries and profit targets.",
+                "enum": [
+                  "Through",
+                  "Touch"
+                ],
+                "type": "string"
+              },
+              "partial_entry": {
+                "description": "What protects an entry that has filled only in part. WaitForAll: its stop and targets start once the whole entry has filled, and never if the rest is cancelled. ProtectEachFill: each part is protected as it fills.",
+                "enum": [
+                  "WaitForAll",
+                  "ProtectEachFill"
+                ],
+                "type": "string"
+              },
+              "partial_target": {
+                "description": "What happens to the stop when a target fills in part. ReduceStop: it stays for what is left. CancelStop: it is cancelled, and what is left has no stop.",
+                "enum": [
+                  "ReduceStop",
+                  "CancelStop"
+                ],
+                "type": "string"
+              },
               "slippage": {
                 "additionalProperties": false,
                 "properties": {
@@ -21182,7 +21196,6 @@
                   "Through",
                   "Touch"
                 ],
-                "title": "epoch_core::LimitFill",
                 "type": "string"
               },
               "partial_entry": {
@@ -21191,7 +21204,6 @@
                   "WaitForAll",
                   "ProtectEachFill"
                 ],
-                "title": "epoch_core::PartialEntry",
                 "type": "string"
               },
               "partial_target": {
@@ -21200,7 +21212,6 @@
                   "ReduceStop",
                   "CancelStop"
                 ],
-                "title": "epoch_core::PartialTarget",
                 "type": "string"
               },
               "slippage": {
@@ -33632,7 +33643,7 @@
       "Native_variant_bool_int64_t_double_string",
       "Native_variant_epoch_tune__RangeSpace__epoch_tune__ChoiceSpace"
     ],
-    "sha256": "fd2858a17847fbad0392f0e5ed2fb37795907ce3517302904e85f002eaa0295e",
+    "sha256": "cbda07fc3907af6182d68881a0aa3cd84ee799b2c6765ca283600383273aa7d2",
     "source": "EpochBackend/stratifyx_openapi.json"
   },
   "x-epoch-platform-research-operations": {
@@ -33700,7 +33711,7 @@
       "Platform_TextValue",
       "Platform_UpdateResearch"
     ],
-    "sha256": "3fabc33fc9a6f232ad5cf0becf262b098180ad91bf7521fa5c5c69ed0f9f7cb1",
+    "sha256": "2458bcaff0618c4e9e2ad45b2b505ed85836ae8e3f09041d4a92cb96e94307f2",
     "source": "EpochPlatform/contracts/research.openapi.json"
   },
   "x-native-parameter-sha256": "caf22be0de27dc495082f87f578214e1a9e4739a4fc1a53b4bd02066d0c57e5c",

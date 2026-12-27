@@ -1431,6 +1431,30 @@
                 "title": "epoch_bt::vectorized::FuturesTickSnapshot",
                 "type": "object"
               },
+              "limit_fill": {
+                "description": "When a limit price fills. Through: only when the bar trades beyond it. Touch: also when the bar only reaches it. Applies to limit entries, stop-limit entries and profit targets.",
+                "enum": [
+                  "Through",
+                  "Touch"
+                ],
+                "type": "string"
+              },
+              "partial_entry": {
+                "description": "What protects an entry that has filled only in part. WaitForAll: its stop and targets start once the whole entry has filled, and never if the rest is cancelled. ProtectEachFill: each part is protected as it fills.",
+                "enum": [
+                  "WaitForAll",
+                  "ProtectEachFill"
+                ],
+                "type": "string"
+              },
+              "partial_target": {
+                "description": "What happens to the stop when a target fills in part. ReduceStop: it stays for what is left. CancelStop: it is cancelled, and what is left has no stop.",
+                "enum": [
+                  "ReduceStop",
+                  "CancelStop"
+                ],
+                "type": "string"
+              },
               "slippage": {
                 "additionalProperties": false,
                 "properties": {
